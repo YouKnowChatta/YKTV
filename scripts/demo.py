@@ -46,6 +46,9 @@ def inline(html, css, js):
 
 launcher = inline(app / "index.html", "styles.css", "launcher.js")
 viewer = inline(root / "index.html", "demo/viewer.css", "demo/viewer.js")
+terms = (root / "NOTICE").read_bytes() + b"\n" + (root / "LICENSE").read_bytes()
+license_url = "data:text/plain;charset=utf-8;base64," + b64encode(terms).decode("ascii")
+viewer = replace_once(viewer, 'href="LICENSE"', f'href="{license_url}"')
 viewer = viewer.replace("app/assets/icon.png", data_url(app / "assets/icon.png"))
 viewer = replace_once(viewer, 'src="app/index.html?demo"', f'srcdoc="{escape(launcher, quote=True)}"')
 output = root / "dist" / "YKTV-V2-demo.html"

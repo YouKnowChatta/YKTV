@@ -1,4 +1,4 @@
-from base64 import b64encode
+from base64 import b64decode, b64encode
 from hashlib import sha256
 from html.parser import HTMLParser
 from pathlib import Path
@@ -34,9 +34,11 @@ class Release(TestCase):
         with ZipFile(dist / "YKTV-V2-unsigned.wgt") as archive:
             self.assertIsNone(archive.testzip())
             names = archive.namelist()
-            self.assertCountEqual(names, [p.relative_to(app).as_posix() for p in app.rglob("*") if p.is_file()])
-            for name in names:
-                self.assertEqual(archive.read(name), (app / name).read_bytes(), name)
+            expected = {p.relative_to(app).as_posix(): p for p in app.rglob("*") if p.is_file()}
+            expected.update({"LICENSE": root / "LICENSE", "NOTICE": root / "NOTICE"})
+            self.assertCountEqual(names, expected)
+            for name, path in expected.items():
+                self.assertEqual(archive.read(name), path.read_bytes(), name)
             manifest = ElementTree.fromstring(archive.read("config.xml"))
             application = manifest.find("{http://tizen.org/ns/widgets}application")
             self.assertEqual(manifest.get("version"), "2.0.0")
@@ -89,6 +91,14 @@ class Release(TestCase):
             code, = findall(f"<{block}>(.*?)</{block}>", launcher, flags=DOTALL)
             digest = b64encode(sha256(code.encode()).digest()).decode()
             self.assertIn(f"{block}-src 'sha256-{digest}'", launcher)
+
+    def test_attribution(self):
+        notice = (root / "NOTICE").read_bytes()
+        self.assertIn(b"Copyright (c) 2026 YouKnowChatta", notice)
+        self.assertIn(b"GPL-3.0-only", notice)
+        source = (dist / "YKTV-V2-demo.html").read_text()
+        data, = findall(r'href="data:text/plain;charset=utf-8;base64,([^"]+)"', source)
+        self.assertEqual(b64decode(data, validate=True), notice + b"\n" + (root / "LICENSE").read_bytes())
 
 
 if __name__ == "__main__":

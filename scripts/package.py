@@ -49,5 +49,6 @@ def profiling_build(contents):
 
 output.mkdir(exist_ok=True)
 runtime = {name: (app / name).read_bytes() for name in files}
+runtime.update({name: (root / name).read_bytes() for name in ("LICENSE", "NOTICE")})
 package("YKTV-V2-unsigned.wgt", runtime)
 package("YKTV-V2-profile-unsigned.wgt", profiling_build(runtime))

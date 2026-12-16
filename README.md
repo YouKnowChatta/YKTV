@@ -83,7 +83,7 @@ python3 scripts/demo.py
 python3 tests/release.py
 ```
 
-The builds go into `dist/`. The everyday widget contains only the [TV runtime](app/). Only the separate profiling widget loads [device timing tools](profiling/). The standalone HTML embeds the same launcher, artwork and fonts. The [browser controls](demo/) stay outside the TV package.
+The builds go into `dist/`. Both widgets include the [TV runtime](app/), [license](LICENSE), and [copyright notice](NOTICE). Only the separate profiling widget loads [device timing tools](profiling/). The standalone HTML embeds the same launcher, artwork and fonts. The [browser controls](demo/) stay outside the TV package.
 
 The test suite covers simulated Tizen APIs and browser layouts at 720p, 1080p, and 4K. Check app availability, HDMI picture, and sound on your TV.
 
@@ -101,6 +101,16 @@ python3 scripts/compare.py dist/measurements.jsonl
 ```
 
 The comparison alternates the build order in fresh offline browser contexts. Each trial covers all four themes. The summary reports the median of each trial’s four-theme medians and the range across trials. It rejects incomplete pairs and missing moves. App and HDMI results cover local work with synchronous callbacks. Confirm real service latency in YKTV Profile and check picture and sound on the TV.
+
+## License
+
+Copyright © 2026 YouKnowChatta.
+
+YKTV uses the [GNU General Public License version 3 only](LICENSE) (`GPL-3.0-only`). You can use and change it privately without publishing your changes.
+
+If you distribute a fork, keep the [copyright and license notices](NOTICE) crediting YouKnowChatta, identify and date your changes, and license the fork under GPLv3. If you distribute a build, give recipients access to its complete corresponding source as described in section 6 of the GPL.
+
+Third-party logos and trademarks remain subject to their owners’ rights. See the [credits](#credits) below.
 
 ## Credits
 
