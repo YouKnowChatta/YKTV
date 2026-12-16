@@ -821,10 +821,10 @@ test("the local date advances across month and year boundaries", () => {
 });
 
 test("stored preferences render before interaction and malformed fields fall back to defaults", () => {
-  const stored = { theme: "palms", greeting: "welcome", name: "  <b>Ada</b>  ", clock: "24", date: false, summary: false };
+  const stored = { theme: "palms", greeting: "welcome", name: "  <b>Guest</b>  ", clock: "24", date: false, summary: false };
   const ui = load(undefined, new Map([[preferenceKey, JSON.stringify(stored)]]));
   assert.equal(ui.root.dataset.theme, "palms");
-  assert.equal(ui.elements.greeting.textContent, "Welcome back, <b>Ada</b>");
+  assert.equal(ui.elements.greeting.textContent, "Welcome back, <b>Guest</b>");
   assert.equal(ui.elements.time.textContent, "20:19");
   ui.minute(0, 7);
   assert.equal(ui.elements.time.textContent, "00:07");
@@ -1038,9 +1038,9 @@ test("name editor supports native input, both Save shortcuts and cancellation", 
   assert.equal(elements.greeting.textContent, "Good evening, 12345678901234567890");
   assert.equal(JSON.parse(storage.get(preferenceKey)).name, "12345678901234567890");
   ui.press(13);
-  elements.owner.value = " Ada ";
+  elements.owner.value = " Guest ";
   ui.press(65376);
-  assert.equal(elements["name-value"].textContent, "Ada");
+  assert.equal(elements["name-value"].textContent, "Guest");
   ui.press(13);
   elements.owner.value = "   ";
   ui.press(13);

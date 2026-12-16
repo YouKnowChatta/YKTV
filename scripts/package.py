@@ -1,4 +1,5 @@
 from pathlib import Path
+from xml.etree import ElementTree
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 
@@ -34,8 +35,8 @@ def profiling_build(contents):
     manifest = contents["config.xml"].decode()
     manifest = substitute(manifest, 'id="YKTVLaunch.YKTV" package="YKTVLaunch"',
                           'id="YKTVProf02.Profile" package="YKTVProf02"')
-    manifest = substitute(manifest, 'id="https://github.com/YouKnowChatta/YKTV"',
-                          'id="https://github.com/YouKnowChatta/YKTV/profile"')
+    widget_id = ElementTree.fromstring(manifest).attrib["id"]
+    manifest = substitute(manifest, f'id="{widget_id}"', f'id="{widget_id}/profile"')
     manifest = substitute(manifest, "<name>YKTV</name>", "<name>YKTV Profile</name>")
     script = '<script defer src="launcher.js"></script>'
     html = substitute(contents["index.html"].decode(), script,

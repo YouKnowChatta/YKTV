@@ -4,8 +4,6 @@ A home screen for Samsung TVs running Tizen 9.0. Pick a favorite, switch to a co
 
 **[Try the demo](https://youknowchatta.github.io/YKTV/)** · [Download V2](https://github.com/YouKnowChatta/YKTV/releases/tag/V2) · [Installation guide](INSTALL.md) · [Watch the walkthrough](https://github.com/YouKnowChatta/YKTV/releases/download/V2/YKTV-V2-walkthrough.mp4) · [Screenshots](https://github.com/YouKnowChatta/YKTV/releases/download/V2/YKTV-V2-screenshots.zip)
 
-For help installing YKTV and its four built-in themes, see [YKTVRoot](https://github.com/YouKnowChatta/YKTVRoot). Once installed, choose a theme in **Settings → Themes**.
-
 [![Arcade with the five favorites and two simulated HDMI inputs](media/arcade.jpg)](https://youknowchatta.github.io/YKTV/)
 
 ## What's new in V2
@@ -56,15 +54,9 @@ Start with the [everyday widget](https://github.com/YouKnowChatta/YKTV/releases/
 | [YKTV V2](https://github.com/YouKnowChatta/YKTV/releases/download/V2/YKTV-V2-unsigned.wgt) | `YKTVLaunch.YKTV` | Everyday launcher. Updates V1 with the same author certificate. |
 | [YKTV Profile](https://github.com/YouKnowChatta/YKTV/releases/download/V2/YKTV-V2-profile-unsigned.wgt) | `YKTVProf02.Profile` | Optional diagnostics with separate preferences. |
 
-### Standard developer installation
+Follow the [Samsung TV setup and signing guide](INSTALL.md#standard-developer-installation). Include your TV's device ID in the certificate profile. Sign the extracted widget, install it, and open **YKTV** from **Apps**. Keep the author certificate for updates.
 
-Follow the [Samsung TV setup, signing, and install steps](INSTALL.md#standard-developer-installation). Use a profile that includes your TV's device ID. Sign the extracted widget and install the signed copy. On a stock TV, open YKTV from **Apps**. Keep the original author certificate for updates.
-
-### Custom TV installation
-
-The [custom TV setup](INSTALL.md#custom-tv-setup) documents a separate installation on a Samsung UN50U8000FBXZA without an Apps panel. The installer reused Samsung certificates from the TizenBrew installer, signed with `reisxd/tizen.js`, and installed the signed widget with `pkgcmd`. A separate change made the earlier Coast app handle Home and startup.
-
-Coast uses `CoastLnchr.Coast`. YKTV can run alongside it. Launch `YKTVLaunch.YKTV` by ID to test it while keeping your existing Home fallback. See the [first launch checks](INSTALL.md#first-launch-checks).
+Run the [first launch checks](INSTALL.md#first-launch-checks) to test the remote, themes, and HDMI. **Home** still opens your current launcher. [YKTVRoot](https://github.com/YouKnowChatta/YKTVRoot) is a separate desktop app confirmed on the Samsung U8000F (UN50U8000FBXZA) running Tizen 9.
 
 ## Measure on a TV
 

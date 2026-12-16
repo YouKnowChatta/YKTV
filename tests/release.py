@@ -61,7 +61,7 @@ class Release(TestCase):
                 self.assertEqual(probe.read(name), (root / "profiling" / name).read_bytes())
             xml = ElementTree.fromstring(probe.read("config.xml"))
             base = ElementTree.fromstring(normal.read("config.xml"))
-            self.assertNotEqual(xml.get("id"), base.get("id"))
+            self.assertEqual(xml.get("id"), base.attrib["id"] + "/profile")
             self.assertEqual(xml.get("version"), "2.0.0")
             self.assertEqual(xml.find("{http://www.w3.org/ns/widgets}name").text, "YKTV Profile")
             app_id = xml.find("{http://tizen.org/ns/widgets}application")
@@ -94,7 +94,10 @@ class Release(TestCase):
 
     def test_attribution(self):
         notice = (root / "NOTICE").read_bytes()
-        self.assertIn(b"Copyright (c) 2026 YouKnowChatta", notice)
+        project = ElementTree.parse(app / "config.xml").getroot().attrib["id"]
+        owner = project.rsplit("/", 2)[-2]
+        self.assertIn(f"Copyright (c) 2026 {owner}".encode(), notice)
+        self.assertIn(project.encode(), notice)
         self.assertIn(b"GPL-3.0-only", notice)
         source = (dist / "YKTV-V2-demo.html").read_text()
         data, = findall(r'href="data:text/plain;charset=utf-8;base64,([^"]+)"', source)

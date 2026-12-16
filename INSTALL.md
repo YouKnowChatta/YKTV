@@ -13,8 +13,6 @@ Both widgets require a Samsung TV signature. Installing either widget leaves the
 
 **Updating V1?** Use the same author certificate that signed your installed copy. V2 uses the same application ID and preference keys. Update in place to retain settings. Uninstalling first can erase them.
 
-**Already using Coast as Home?** Read [the custom TV setup](#custom-tv-setup) before changing anything. Coast and YKTV have separate IDs and settings.
-
 ## Standard developer installation
 
 ### Prepare the TV and computer
@@ -63,25 +61,6 @@ Both widgets require a Samsung TV signature. Installing either widget leaves the
    ```
 
 3. Run the [first launch checks](#first-launch-checks). On a stock TV, **Home** still opens Samsung Home. To remove YKTV, use the TV's app manager.
-
-## Custom TV setup
-
-This is the installation history for a customized Samsung UN50U8000FBXZA running Tizen 9.0. It had an existing administrative session, and the Samsung store and Apps panel were absent. A standard developer installation does not require those changes.
-
-1. The original launcher was `Coast-unsigned.wgt` 0.2.0, with application ID `CoastLnchr.Coast`. The unsigned archive was 1,680,816 bytes. Its SHA-256 was `8ef01eeeb788cf69d3672f5645f95d2bb141c25f2ba6420248a0e5f4db155b5f`. Use the V2 checksums for YKTV.
-2. The installer reused valid Samsung developer certificates already configured for that TV in the TizenBrew installer. A Node.js script used `reisxd/tizen.js` to sign the widget. This step used neither a new certificate profile nor the Tizen Studio CLI. Keep all certificate files and installer configuration private.
-3. The installer transferred the signed widget to the TV. In the existing in-memory administrative shell, the installer ran the following command. The path refers to the signed file on the TV.
-
-   ```sh
-   pkgcmd -i -t wgt -p /path/on/tv/SIGNED_FILE.wgt --global
-   ```
-
-4. A separate configuration change set the native main app-control target, `home_appid`, and `startup_appid` to `CoastLnchr.Coast`. Power-on and **Home** then opened Coast. The widget installer does not perform this change.
-5. TizenTube 2.1.1 and TizenBrew 2.0.5 were already installed separately. Those versions describe this TV's setup.
-
-For a V2 trial, keep the working Home target and launch `YKTVLaunch.YKTV` directly through the existing installation environment. YKTV does not import Coast settings. Verify that **Home** still returns to the working launcher. Keep Profile out of the startup configuration.
-
-Before removing a launcher that handles Home, restore a working Home and startup target. Verify both **Home** and a fresh start before removing the old package.
 
 ## First launch checks
 
