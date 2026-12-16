@@ -4,6 +4,8 @@ A home screen for Samsung TVs running Tizen 9.0. Pick a favorite, switch to a co
 
 **[Try the demo](https://youknowchatta.github.io/YKTV/)** · [Download V2](https://github.com/YouKnowChatta/YKTV/releases/tag/V2) · [Installation guide](INSTALL.md) · [Watch the walkthrough](https://github.com/YouKnowChatta/YKTV/releases/download/V2/YKTV-V2-walkthrough.mp4) · [Screenshots](https://github.com/YouKnowChatta/YKTV/releases/download/V2/YKTV-V2-screenshots.zip)
 
+For help installing YKTV and its four built-in themes, see [YKTVRoot](https://github.com/YouKnowChatta/YKTVRoot). Once installed, choose a theme in **Settings → Themes**.
+
 [![Arcade with the five favorites and two simulated HDMI inputs](media/arcade.jpg)](https://youknowchatta.github.io/YKTV/)
 
 ## What's new in V2
