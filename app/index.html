@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'">
+  <title>YKTV</title>
+  <link rel="icon" href="assets/icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="launcher.js"></script>
+</head>
+<body>
+  <main id="home">
+    <header class="clock">
+      <time id="time"></time>
+      <div id="date"></div>
+    </header>
+    <nav id="menu" aria-label="Apps and HDMI inputs"></nav>
+    <aside class="welcome">
+      <h1 id="greeting"></h1>
+      <div id="summary">
+        <span id="favorite-count"></span>
+        <span id="input-count"></span>
+      </div>
+    </aside>
+    <footer>
+      <button id="settings" type="button"><span>Settings</span></button>
+      <span id="selection-detail"></span>
+      <div class="hints" aria-hidden="true">
+        <span class="browse">Browse</span>
+        <span><kbd>OK</kbd>Open</span>
+        <span><kbd>Back</kbd>Exit</span>
+      </div>
+    </footer>
+    <p id="status" role="status"></p>
+  </main>
+  <dialog id="settings-dialog" aria-labelledby="settings-heading">
+    <div class="bar">
+      <h2 id="settings-heading">Settings</h2>
+      <button id="settings-back" type="button">Back</button>
+    </div>
+    <section id="preferences" aria-label="Home screen settings">
+      <button id="themes" type="button"><span>Themes</span><span id="theme-value"></span></button>
+      <button id="greeting-mode" type="button"><span>Greeting</span><span id="greeting-value"></span></button>
+      <button id="edit-name" type="button"><span>Your name</span><span id="name-value"></span></button>
+      <button id="clock-mode" type="button"><span>Clock</span><span id="clock-value"></span></button>
+      <button id="show-date" type="button"><span>Date</span><span id="date-value"></span></button>
+      <button id="show-summary" type="button"><span>Favorites and inputs</span><span id="summary-value"></span></button>
+    </section>
+    <section id="theme-list" aria-label="Choose a theme" hidden>
+      <button type="button" id="theme-arcade" data-art="arcade">Arcade</button>
+      <button type="button" id="theme-orbital" data-art="orbital">Orbital</button>
+      <button type="button" id="theme-palms" data-art="palms">Palms</button>
+      <button type="button" id="theme-wildstyle" data-art="wildstyle">Wildstyle</button>
+    </section>
+    <section id="name-editor" hidden>
+      <label for="owner">Name to use in your greeting</label>
+      <input id="owner" type="text" maxlength="20" autocomplete="off" placeholder="Optional">
+      <button id="save-name" type="button">Save</button>
+    </section>
+    <p id="settings-note" role="status"></p>
+  </dialog>
+  <dialog id="exit-dialog" aria-labelledby="exit-title">
+    <h2 id="exit-title">Exit YKTV?</h2>
+    <div class="actions">
+      <button id="stay" type="button">Stay</button>
+      <button id="exit" type="button">Exit</button>
+    </div>
+  </dialog>
+</body>
+</html>

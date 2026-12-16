@@ -1,0 +1,80 @@
+@font-face {
+  font-family: "YKTV Pixel";
+  src: url("../app/assets/arcade.woff2") format("woff2");
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: #0c0b12;
+  color: #fbfaff;
+  color-scheme: dark;
+  font: 15px/1.5 system-ui, sans-serif;
+}
+main { width: min(94%, 1400px, max(870px, 135vh)); margin: auto; padding: 22px 0 28px; }
+header, h1, nav, #choices, button { display: flex; align-items: center; }
+header { gap: 24px; margin-bottom: 20px; }
+h1 {
+  margin: 0 auto 0 0;
+  gap: 11px;
+  font: 400 30px/1 "YKTV Pixel", monospace;
+}
+small { font: 700 12px system-ui, sans-serif; letter-spacing: .06em; color: #c6b5ff; }
+a { color: #dedbea; text-decoration: none; font-size: 14px; font-weight: 600; }
+a:hover { text-decoration: underline; }
+.download { color: #20152c; background: #ffea75; border-radius: 9px; padding: 9px 15px; }
+.download span { margin-left: 6px; }
+#screen {
+  display: grid;
+  place-items: center;
+  background: #090711;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px #ffffff21, 0 12px 52px #0005;
+}
+iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: none; }
+#screen:fullscreen { background: black; border-radius: 0; }
+#screen:fullscreen iframe { width: min(100vw, 177.77778vh); }
+nav { margin: 18px 0; gap: 12px; flex-wrap: wrap; }
+#choices { gap: 5px; flex-wrap: wrap; }
+button {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 580;
+  background: transparent;
+  color: #bfbcca;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  gap: 8px;
+  cursor: pointer;
+  padding: 9px 13px;
+}
+button:hover { background: #201e2b; color: white; }
+button[aria-pressed="true"] { background: #2a253a; border-color: #665387; color: white; }
+button:focus-visible, a:focus-visible { outline: 2px solid #ffea75; outline-offset: 2px; }
+button[data-theme]::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: var(--dot);
+  border-radius: 50%;
+}
+[data-theme="arcade"] { --dot: #f95ca9; }
+[data-theme="orbital"] { --dot: #95c9ff; }
+[data-theme="palms"] { --dot: #37dfbb; }
+[data-theme="wildstyle"] { --dot: #ffda21; }
+#expand { margin-left: auto; }
+p { color: #dbd8e8; margin: 3px 0; }
+p + p { color: #a19eae; font-size: 14px; }
+@media (max-width: 640px) {
+  main { padding-top: 14px; }
+  header { gap: 16px; margin-bottom: 16px; }
+  h1 { font-size: 23px; gap: 7px; }
+  h1 img { width: 34px; height: 34px; }
+  .download { padding: 8px 10px; }
+  #choices { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  button { border-color: #32303c; justify-content: center; min-height: 44px; }
+  #expand { width: 100%; }
+  nav { margin: 12px 0 16px; gap: 6px; }
+}
