@@ -7,17 +7,17 @@
         content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'">
   <title>YKTV</title>
   <link rel="icon" href="assets/icon.png">
-  <link rel="stylesheet" href="styles.css">
   <script defer src="launcher.js"></script>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <main id="home">
-    <header class="clock">
+    <header id="clock" class="clock">
       <time id="time"></time>
       <div id="date"></div>
     </header>
     <nav id="menu" aria-label="Apps and HDMI inputs"></nav>
-    <aside class="welcome">
+    <aside id="welcome" class="welcome">
       <h1 id="greeting"></h1>
       <div id="summary">
         <span id="favorite-count"></span>

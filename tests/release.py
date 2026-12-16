@@ -31,7 +31,7 @@ class Resources(HTMLParser):
 
 class Release(TestCase):
     def test_widget(self):
-        with ZipFile(dist / "YKTV-V1-unsigned.wgt") as archive:
+        with ZipFile(dist / "YKTV-V2-unsigned.wgt") as archive:
             self.assertIsNone(archive.testzip())
             names = archive.namelist()
             self.assertCountEqual(names, [p.relative_to(app).as_posix() for p in app.rglob("*") if p.is_file()])
@@ -39,7 +39,7 @@ class Release(TestCase):
                 self.assertEqual(archive.read(name), (app / name).read_bytes(), name)
             manifest = ElementTree.fromstring(archive.read("config.xml"))
             application = manifest.find("{http://tizen.org/ns/widgets}application")
-            self.assertEqual(manifest.get("version"), "1.0.0")
+            self.assertEqual(manifest.get("version"), "2.0.0")
             self.assertEqual(application.get("id"), "YKTVLaunch.YKTV")
             self.assertEqual(application.get("required_version"), "9.0")
             html = Resources(archive.read("index.html").decode())
@@ -47,13 +47,40 @@ class Release(TestCase):
             for url in html.urls + findall(r'url\("([^"]+)"\)', css):
                 self.assertIn(url, names)
 
+    def test_isolated_profiler(self):
+        with ZipFile(dist / "YKTV-V2-unsigned.wgt") as normal, ZipFile(dist / "YKTV-V2-profile-unsigned.wgt") as probe:
+            self.assertIsNone(probe.testzip())
+            self.assertCountEqual(probe.namelist(), normal.namelist() + ["profile.js", "profile.css"])
+            self.assertNotIn(b"profile.js", normal.read("index.html"))
+            for name in normal.namelist():
+                if name not in ("config.xml", "index.html"):
+                    self.assertEqual(probe.read(name), normal.read(name), name)
+            for name in ("profile.js", "profile.css"):
+                self.assertEqual(probe.read(name), (root / "profiling" / name).read_bytes())
+            xml = ElementTree.fromstring(probe.read("config.xml"))
+            base = ElementTree.fromstring(normal.read("config.xml"))
+            self.assertNotEqual(xml.get("id"), base.get("id"))
+            self.assertEqual(xml.get("version"), "2.0.0")
+            self.assertEqual(xml.find("{http://www.w3.org/ns/widgets}name").text, "YKTV Profile")
+            app_id = xml.find("{http://tizen.org/ns/widgets}application")
+            self.assertEqual(app_id.get("id"), "YKTVProf02.Profile")
+            self.assertEqual(app_id.get("package"), "YKTVProf02")
+            privileges = "{http://tizen.org/ns/widgets}privilege"
+            self.assertEqual([p.attrib for p in xml.findall(privileges)], [p.attrib for p in base.findall(privileges)])
+            urls = Resources(probe.read("index.html").decode()).urls
+            self.assertLess(urls.index("profile.js"), urls.index("launcher.js"))
+            self.assertIn("profile.css", urls)
+            for url in urls:
+                self.assertIn(url, probe.namelist())
+
     def test_offline_demo(self):
-        source = (dist / "YKTV-V1-demo.html").read_text()
+        source = (dist / "YKTV-V2-demo.html").read_text()
         viewer = Resources(source)
         self.assertEqual(len(viewer.frames), 1)
         launcher = viewer.frames[0]
         self.assertIsNotNone(launcher)
         self.assertIn((app / "launcher.js").read_text(), launcher)
+        self.assertNotIn("profile.js", launcher)
         self.assertIn((root / "demo" / "viewer.js").read_text(), source)
         for page in (source, launcher):
             for url in Resources(page).urls + findall(r'url\("([^"]+)"\)', page):

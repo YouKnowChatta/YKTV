@@ -30,11 +30,21 @@ function load(tizen, storage = new Map(), search = "", location = {}) {
     value = "";
 
     focus() { document.activeElement = this; }
-    click() { this.dispatchEvent(new Event("click")); }
     scrollIntoView(options) { this.scroll = options; }
+    click() { this.dispatchEvent(new Event("click")); }
     setAttribute(name, value) { this.attributes.set(name, value); }
     removeAttribute(name) { this.attributes.delete(name); }
-    replaceChildren(...children) { this.children = children; }
+    insertBefore(child, reference) {
+      const index = reference === null ? this.children.length : this.children.indexOf(reference);
+      assert.ok(index >= 0);
+      this.children.splice(index, 0, child);
+    }
+    removeChild(child) {
+      const index = this.children.indexOf(child);
+      assert.ok(index >= 0);
+      this.children.splice(index, 1);
+      if (document.activeElement === child) document.activeElement = undefined;
+    }
     querySelector() { return this.children.find(child => child.attributes.get("aria-current") === "true"); }
 
     showModal() {
@@ -104,8 +114,8 @@ function load(tizen, storage = new Map(), search = "", location = {}) {
     focused: () => document.activeElement?.textContent,
     focusedElement: () => document.activeElement,
     status: () => elements.status.textContent,
-    minute(hour, minute) {
-      now = new Date(2026, 11, 15, hour, minute);
+    minute(hour, minute, month = 11, day = 15) {
+      now = new Date(2026, month, day, hour, minute);
       assert.equal(timers.size, 1);
       const [id, { callback }] = timers.entries().next().value;
       timers.delete(id);
@@ -304,6 +314,7 @@ test("only an explicit desktop demo shows sample ports, and the TV keeps Home an
 
 test("the hosted and standalone demos never open apps or change sources", () => {
   for (const location of [
+    { protocol: "http:", search: "?demo" },
     { protocol: "https:", search: "?demo" },
     { protocol: "about:", href: "about:srcdoc" }
   ]) {
@@ -341,6 +352,56 @@ test("opens verified TizenTube and only exact normalized installed favorites", (
   assert.deepEqual(platform.launches.map(({ id }) => id), [
     "xvvl3S1TT1.TizenTubeStandalone", "discovered.Hulu", "discovered.Prime", "discovered.Browser"
   ]);
+});
+
+test("known app IDs keep their priority and name matches must agree across aliases", () => {
+  const platform = tv([
+    { id: "com.samsung.tv.knox-browser", name: "Browser" },
+    { id: "other.browser", name: "Web Browser" },
+    { id: "org.tizen.browser" },
+    { id: "YKTVLaunch.YKTV", name: "Hulu" },
+    { id: "bad hulu", name: "Hulu" },
+    { id: "", name: "Hulu" },
+    { id: "hidden.hulu", name: "Hulu", show: false },
+    { id: "valid.hulu", name: "Ｈｕｌｕ™" },
+    { id: "valid.hulu", name: "Hulu" },
+    { id: "org.tizen.netflix-app", name: "Netflix", show: false },
+    { id: "valid.netflix", name: "Netflix" },
+    { id: "prime.one", name: "Prime Video" },
+    { id: "prime.two", name: "Amazon Prime Video" }
+  ]);
+  const ui = load(platform.tizen);
+  for (const id of ["valid.hulu", "valid.netflix"]) {
+    ui.press(40);
+    ui.press(13);
+    assert.equal(platform.launches.at(-1)?.id, id);
+    platform.launches.at(-1).fail();
+  }
+  ui.press(40);
+  ui.press(13);
+  assert.equal(platform.launches.length, 2);
+  assert.match(ui.status(), /Prime Video was unavailable/);
+  ui.press(40);
+  ui.press(13);
+  assert.equal(platform.launches.at(-1)?.id, "org.tizen.browser");
+});
+
+test("name matching keeps Unicode and leading marks while ignoring unrelated app names", () => {
+  const platform = tv([
+    { id: "other", name: "TV Hulu" },
+    { id: "local.hulu", name: "™Ｈｕｌｕ" },
+    { id: "local.netflix", name: "\tNetflix®" },
+    { id: "local.prime", name: "Ａｍａｚｏｎ　Prime-Video" },
+    { id: "local.web", name: "©Browser" }
+  ]);
+  const ui = load(platform.tizen);
+  for (const id of ["local.hulu", "local.netflix", "local.prime", "local.web"]) {
+    ui.press(39);
+    ui.press(13);
+    const request = platform.launches.at(-1);
+    assert.equal(request?.id, id);
+    request.fail();
+  }
 });
 
 test("accepts one Enter per press, survives a stalled launch, and ignores stale callbacks", () => {
@@ -568,6 +629,64 @@ test("a named input wins over an unnamed duplicate and still shows its HDMI port
   assert.equal(platform.switches[0].source, named);
 });
 
+test("hotplug preserves existing buttons and scrolls the selected input into view", () => {
+  const platform = tv();
+  const ui = load(platform.tizen);
+  const { menu } = ui.elements;
+  const favoriteButtons = [...menu.children];
+  const port2 = { type: "HDMI", number: 2 };
+  const port4 = { type: "HDMI", number: 4 };
+  platform.snapshots[0]({ connected: [port4, port2] });
+  const [button2, button4] = menu.children.slice(favorites.length);
+  for (let n = 0; n < favorites.length; n++) ui.press(40);
+  assert.equal(ui.focusedElement(), button2);
+  button2.scroll = undefined;
+
+  const notify = [...platform.listeners.values()][0];
+  const port1 = { type: "HDMI", number: 1 };
+  const port5 = { type: "HDMI", number: 5 };
+  const renamed = { ...port2, deviceName: "Console" };
+  notify({ connected: [port4, renamed, port1, port5] });
+  assert.deepEqual(ui.labels(), favorites.concat("HDMI 1", "Console", "HDMI 4", "HDMI 5"));
+  favoriteButtons.forEach((button, i) => assert.equal(menu.children[i], button));
+  assert.equal(menu.children[favorites.length + 1], button2);
+  assert.equal(menu.children[favorites.length + 2], button4);
+  assert.equal(ui.focusedElement(), button2);
+  assert.equal(ui.elements["selection-detail"].textContent, "HDMI 2 · Connected");
+  assert.equal(button2.dataset.detail, "HDMI 2 · Connected");
+  assert.equal(button2.scroll?.block, "nearest");
+  assert.equal(button2.scroll?.inline, "nearest");
+
+  notify({ connected: [port1, port4] });
+  assert.deepEqual(ui.labels(), favorites.concat("HDMI 1", "HDMI 4"));
+  assert.equal(ui.focusedElement(), button4);
+  assert.equal(button4.attributes.get("aria-current"), "true");
+});
+
+test("an identical HDMI notification keeps the menu and uses the newest native source", () => {
+  const platform = tv();
+  const ui = load(platform.tizen);
+  const original = { type: "HDMI", number: 1, name: "Console" };
+  platform.snapshots[0]({ connected: [original] });
+  for (let n = 0; n < favorites.length; n++) ui.press(40);
+  const button = ui.focusedElement();
+  const scroll = button.scroll;
+  const count = ui.elements["input-count"];
+  const countText = count.textContent;
+  Object.defineProperty(count, "textContent", {
+    get: () => countText,
+    set: () => assert.fail("The HDMI count was rendered again")
+  });
+
+  const latest = { ...original };
+  [...platform.listeners.values()][0]({ connected: [latest] });
+  assert.equal(ui.elements.menu.children.at(-1), button);
+  assert.equal(ui.focusedElement(), button);
+  assert.equal(button.scroll, scroll);
+  ui.press(13);
+  assert.equal(platform.switches[0].source, latest);
+});
+
 test("alternate device labels can identify consoles and never add disconnected ports", () => {
   const platform = tv();
   const ui = load(platform.tizen);
@@ -685,6 +804,22 @@ test("home shows local time, date and accurate input counts across snapshots and
   assert.equal(count.textContent, "1 HDMI input");
 });
 
+test("the local date advances across month and year boundaries", () => {
+  const ui = load();
+  ui.minute(23, 59, 11, 31);
+  assert.equal(ui.elements.date.textContent, "Thu, Dec 31");
+  ui.minute(0, 0, 12, 1);
+  assert.equal(ui.elements.date.textContent, "Fri, Jan 1");
+  assert.equal(ui.elements.time.textContent, "12:00 AM");
+  for (let month = 0; month < 12; month++) {
+    ui.minute(12, 0, month, 1);
+    const expected = new Date(2026, month, 1).toLocaleDateString("en-US", {
+      weekday: "short", month: "short", day: "numeric"
+    });
+    assert.equal(ui.elements.date.textContent, expected);
+  }
+});
+
 test("stored preferences render before interaction and malformed fields fall back to defaults", () => {
   const stored = { theme: "palms", greeting: "welcome", name: "  <b>Ada</b>  ", clock: "24", date: false, summary: false };
   const ui = load(undefined, new Map([[preferenceKey, JSON.stringify(stored)]]));
@@ -696,7 +831,7 @@ test("stored preferences render before interaction and malformed fields fall bac
   assert.equal(ui.elements.date.hidden, true);
   assert.equal(ui.elements.summary.hidden, true);
 
-  for (const record of ["{", "null", "[]", JSON.stringify({
+  for (const record of ["{", "null", "[]", JSON.stringify({ theme: ["palms"] }), JSON.stringify({
     theme: "constructor", greeting: "bad", name: 42, clock: 24, date: "false", summary: 0
   })]) {
     const bad = load(undefined, new Map([[preferenceKey, record]]));
@@ -718,8 +853,8 @@ test("Arcade and Wildstyle browse across and Down, while Orbital and Palms brows
     assert.equal(ui.focused(), "YouTube");
     for (let i = 0; i < favorites.length; i++) ui.press(next);
     assert.equal(ui.focused(), "Browser");
-    assert.equal(ui.focusedElement().scroll.block, "nearest");
-    assert.equal(ui.focusedElement().scroll.inline, "nearest");
+    assert.equal(ui.focusedElement().attributes.get("aria-current"), "true");
+    assert.equal(ui.focusedElement().tabIndex, 0);
     ui.press(previous);
     assert.equal(ui.focused(), "Prime Video");
     if (horizontal) {
@@ -814,6 +949,23 @@ test("each confirmed theme survives resume, a full restart and other preference 
     reopened.visibility(true);
     assert.equal(JSON.parse(storage.get(preferenceKey)).theme, name);
   }
+});
+
+test("empty header sections stay hidden after a restart and return with their first enabled item", () => {
+  const hidden = { greeting: "off", summary: false, clock: "off", date: false };
+  const ui = load(undefined, new Map([[preferenceKey, JSON.stringify(hidden)]]));
+  const { clock, welcome } = ui.elements;
+  assert.equal(clock.hidden, true);
+  assert.equal(welcome.hidden, true);
+  ui.press("ArrowUp");
+  ui.elements["show-date"].click();
+  assert.equal(clock.hidden, false);
+  assert.equal(welcome.hidden, true);
+  ui.elements["show-summary"].click();
+  assert.equal(welcome.hidden, false);
+  ui.elements["show-date"].click();
+  assert.equal(clock.hidden, true);
+  assert.equal(welcome.hidden, false);
 });
 
 test("settings slow the clock to hourly for date only and stop it for a static header", () => {
@@ -1004,7 +1156,7 @@ test("the widget requests only app launch and TV window access and loads local r
     assert.ok(fs.statSync(path.join(app, url)).isFile(), url);
   }
   for (const theme of ["arcade", "orbital", "palms", "wildstyle"]) {
-    assert.ok(css.includes(`assets/themes/${theme}.webp`));
-    assert.ok(css.includes(`assets/previews/${theme}.webp`));
+    assert.ok(css.includes(`assets/themes/${theme}.jpg`));
+    assert.ok(css.includes(`assets/previews/${theme}.jpg`));
   }
 });

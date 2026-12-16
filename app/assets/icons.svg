@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 600">
+<svg y="0" width="150" height="100" viewBox="0 0 28.57 20" preserveAspectRatio="xMidYMid meet"><path d="M27.9727 3.12324C27.6435 1.89323 26.6768 0.926623 25.4468 0.597366C23.2197 2.24288e-07 14.285 0 14.285 0C14.285 0 5.35042 2.24288e-07 3.12323 0.597366C1.89323 0.926623 0.926623 1.89323 0.597366 3.12324C2.24288e-07 5.35042 0 10 0 10C0 10 2.24288e-07 14.6496 0.597366 16.8768C0.926623 18.1068 1.89323 19.0734 3.12323 19.4026C5.35042 20 14.285 20 14.285 20C14.285 20 23.2197 20 25.4468 19.4026C26.6768 19.0734 27.6435 18.1068 27.9727 16.8768C28.5701 14.6496 28.5701 10 28.5701 10C28.5701 10 28.5677 5.35042 27.9727 3.12324Z" fill="#FF0000"/>
+<path d="M11.4253 14.2854L18.8477 10.0004L11.4253 5.71533V14.2854Z" fill="white"/></svg>
+<svg y="100" width="150" height="100" viewBox="0 0 551.11109 999.99998" preserveAspectRatio="xMidYMid meet">
+<defs>
+<linearGradient id="n1" x1="78.23394" y1="423.76712" x2="221.66281" y2="365.09167" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b1060f"/><stop offset=".54607224" stop-color="#7b010c"/><stop offset="1" stop-color="#e50914" stop-opacity="0"/></linearGradient>
+<linearGradient id="n2" x1="456.36462" y1="521.55957" x2="309.67599" y2="583.49475" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b1060f"/><stop offset=".62500739" stop-color="#7b010c"/><stop offset="1" stop-color="#b1060f" stop-opacity="0"/></linearGradient>
+</defs>
+<path fill="url(#n1)" d="M -1.1524947,-1.1524946 2.3049893,1002.6704 C 75.577724,988.55904 133.19716,990.10098 198.22908,984.23044 V 0 Z"/>
+<path fill="url(#n2)" d="m 353.81586,0 h 199.38158 l 2.30498,1000.3654 -202.83905,-33.42238 z"/>
+<path fill="#e50914" d="M 1.1524964,-3.6590427e-7 C 5.7624764,11.524946 346.90086,981.92546 346.90086,981.92546 c 56.0558,-0.40033 131.2191,8.75315 205.1441,17.28745 L 197.07656,-3.6590427e-7 Z"/>
+</svg>
+<svg y="200" width="150" height="100" viewBox="0 0 96 96" preserveAspectRatio="xMidYMid meet" fill="none" stroke="#fff" stroke-width="4.8"><circle cx="48" cy="48" r="39"/>
+  <ellipse cx="48" cy="48" rx="17" ry="39"/>
+  <path d="M9 48h78M16 26q32 11 64 0M16 70q32-11 64 0"/></svg>
+<svg y="300" width="150" height="100" viewBox="0 0 100 90" preserveAspectRatio="xMidYMid meet" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"><path d="M37 21h26c17-7 24 7 29 39 2 14-8 19-17 10L62 57H38L25 70C16 79 6 74 8 60c5-32 12-46 29-39Z"/>
+  <path d="M25 39h14m-7-7v14"/>
+  <path stroke-width="7" d="M63 43h.2m9-9h.2"/></svg>
+<svg y="400" width="150" height="100" viewBox="0 0 24 24" preserveAspectRatio="xMidYMid meet"><path fill-rule="evenodd" d="M9 1h6l.6 3 1.7 1 3-1 2.7 5-2.4 2v2l2.4 2-2.7 5-3-1-1.7 1-.6 3H9l-.6-3-1.7-1-3 1L1 15l2.4-2v-2L1 9l2.7-5 3 1 1.7-1L9 1Zm3 6a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg>
+<svg y="500" width="150" height="100" viewBox="0 0 13 12" preserveAspectRatio="xMidYMid meet"><path fill="#190d3b" d="M2 0h3v1h3V0h3v1h1v1h1v4h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v-1H5v-1H4V9H3V8H2V7H1V6H0V2h1V1h1z"/>
+  <path fill="#f53670" d="M2 1h3v1h1v1h1V2h1V1h3v1h1v4h-1v1h-1v1H9v1H8v1H7v1H6v-1H5V9H4V8H3V7H2V6H1V2h1z"/>
+  <path fill="#fff4bd" d="M2 2h2v1H3v1H2z"/></svg>
+</svg>

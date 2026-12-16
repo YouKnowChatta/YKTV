@@ -1,25 +1,53 @@
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 
 root = Path(__file__).resolve().parents[1]
 app = root / "app"
-output = root / "dist" / "YKTV-V1-unsigned.wgt"
+output = root / "dist"
 themes = ("arcade", "orbital", "palms", "wildstyle")
 files = (
     "config.xml", "index.html", "styles.css", "launcher.js",
-    "assets/arcade.woff2", "assets/icon.png", "assets/gear.svg",
-    "assets/heart.svg", "assets/youtube.svg",
-    "assets/hulu.svg", "assets/netflix.svg", "assets/prime.svg",
-    "assets/browser.svg", "assets/hdmi.svg",
-    *(f"assets/{folder}/{theme}.webp" for folder in ("themes", "previews") for theme in themes),
+    "assets/arcade.woff2", "assets/icon.png", "assets/icons.svg", "assets/wide.svg",
+    *(f"assets/{folder}/{theme}.jpg" for folder in ("themes", "previews") for theme in themes),
 )
 
-contents = {name: (app / name).read_bytes() for name in files}
-output.parent.mkdir(exist_ok=True)
-with ZipFile(output, "w") as archive:
-    for name, content in contents.items():
-        entry = ZipInfo(name)
-        entry.external_attr = 0o100644 << 16
-        archive.writestr(entry, content, compress_type=ZIP_DEFLATED)
-print(output)
+
+def package(filename, contents):
+    target = output / filename
+    with ZipFile(target, "w") as archive:
+        for name, content in contents.items():
+            entry = ZipInfo(name)
+            entry.external_attr = 0o100644 << 16
+            codec = ZIP_STORED if name.endswith((".jpg", ".png", ".woff2")) else ZIP_DEFLATED
+            archive.writestr(entry, content, compress_type=codec)
+    print(target)
+
+
+def substitute(source, old, new):
+    if source.count(old) != 1:
+        raise ValueError(f"Expected one occurrence of {old}")
+    return source.replace(old, new)
+
+
+def profiling_build(contents):
+    manifest = contents["config.xml"].decode()
+    manifest = substitute(manifest, 'id="YKTVLaunch.YKTV" package="YKTVLaunch"',
+                          'id="YKTVProf02.Profile" package="YKTVProf02"')
+    manifest = substitute(manifest, 'id="https://github.com/YouKnowChatta/YKTV"',
+                          'id="https://github.com/YouKnowChatta/YKTV/profile"')
+    manifest = substitute(manifest, "<name>YKTV</name>", "<name>YKTV Profile</name>")
+    script = '<script defer src="launcher.js"></script>'
+    html = substitute(contents["index.html"].decode(), script,
+                      '<link rel="stylesheet" href="profile.css">\n  <script defer src="profile.js"></script>\n  ' + script)
+    return {
+        **contents, "config.xml": manifest.encode(), "index.html": html.encode(),
+        "profile.js": (root / "profiling/profile.js").read_bytes(),
+        "profile.css": (root / "profiling/profile.css").read_bytes()
+    }
+
+
+output.mkdir(exist_ok=True)
+runtime = {name: (app / name).read_bytes() for name in files}
+package("YKTV-V2-unsigned.wgt", runtime)
+package("YKTV-V2-profile-unsigned.wgt", profiling_build(runtime))

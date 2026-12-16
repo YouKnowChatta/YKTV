@@ -1,16 +1,7 @@
 (() => {
   "use strict";
 
-  const consoleNames = {};
-  const favorites = [
-    { key: "youtube", label: "YouTube", detail: "TizenTube · SponsorBlock", id: "xvvl3S1TT1.TizenTubeStandalone" },
-    { key: "hulu", label: "Hulu", ids: ["LBUAQX1exg.Hulu"] },
-    { key: "netflix", label: "Netflix", ids: ["org.tizen.netflix-app"] },
-    { key: "prime", label: "Prime Video", ids: ["org.tizen.primevideo"], aliases: ["amazon prime video"] },
-    { key: "browser", label: "Browser", detail: "Web browser", ids: ["org.tizen.browser", "com.samsung.tv.knox-browser"],
-      aliases: ["web browser", "internet", "samsung internet"] }
-  ];
-
+  const root = document.documentElement;
   const storageKey = "yktv.preferences.v1";
   const defaults = { theme: "arcade", greeting: "time", name: "", clock: "12", date: true, summary: true };
   const themes = {
@@ -26,10 +17,65 @@
     summary: new Map([[true, "On"], [false, "Off"]])
   };
 
+  function cleanName(value) {
+    return value.trim().slice(0, 20).replace(/[\uD800-\uDBFF]$/, "").trimEnd();
+  }
+
+  function loadPreferences() {
+    const result = { ...defaults };
+    try {
+      const stored = JSON.parse(window.localStorage.getItem(storageKey));
+      if (!stored || typeof stored !== "object" || Array.isArray(stored)) return result;
+      if (typeof stored.theme === "string" && Object.hasOwn(themes, stored.theme)) result.theme = stored.theme;
+      if (typeof stored.name === "string") result.name = cleanName(stored.name);
+      for (const [key, values] of Object.entries(choices)) {
+        if (values.has(stored[key])) result[key] = stored[key];
+      }
+    } catch {}
+    return result;
+  }
+
+  let preferences = loadPreferences();
+  let horizontal;
+  root.dataset.theme = preferences.theme;
+  if (window.Image && window.location.protocol !== "about:") {
+    const preloadedArt = new window.Image();
+    preloadedArt.src = "assets/themes/" + preferences.theme + ".jpg";
+    preloadedArt.decode?.().catch(() => {});
+  }
+
+  const consoleNames = {};
+  const visibleTiles = 8;
+  const favorites = [
+    { key: "youtube", label: "YouTube", detail: "TizenTube · SponsorBlock", id: "xvvl3S1TT1.TizenTubeStandalone" },
+    { key: "hulu", label: "Hulu", ids: ["LBUAQX1exg.Hulu"] },
+    { key: "netflix", label: "Netflix", ids: ["org.tizen.netflix-app"] },
+    { key: "prime", label: "Prime Video", ids: ["org.tizen.primevideo"], aliases: ["amazon prime video"] },
+    { key: "browser", label: "Browser", detail: "Web browser", ids: ["org.tizen.browser", "com.samsung.tv.knox-browser"],
+      aliases: ["web browser", "internet", "samsung internet"] }
+  ];
+  const appsById = new Map();
+  const appsByName = new Map();
+  for (const row of favorites) {
+    for (const id of row.ids || [row.id]) appsById.set(id, row);
+    if (row.id) continue;
+    appsByName.set(normalize(row.label), row.key);
+    for (const alias of row.aliases || []) appsByName.set(alias, row.key);
+  }
+
+  const appInitials = new Set();
+  for (const name of appsByName.keys()) {
+    appInitials.add(name[0]);
+    appInitials.add(name[0].toUpperCase());
+  }
+
   const preview = window.location.search === "?demo" || window.location.href === "about:srcdoc";
-  const device = preview && ["https:", "about:"].includes(window.location.protocol) ? undefined : window.tizen;
+  const device = preview && ["http:", "https:", "about:"].includes(window.location.protocol) ? undefined : window.tizen;
   const demo = preview && !device;
-  const root = document.documentElement;
+  const profile = window.yktvProfile;
+  const home = document.getElementById("home");
+  const clockSection = document.getElementById("clock");
+  const welcomeSection = document.getElementById("welcome");
   const menu = document.getElementById("menu");
   const status = document.getElementById("status");
   const selectionDetail = document.getElementById("selection-detail");
@@ -67,7 +113,8 @@
   const dialog = document.getElementById("exit-dialog");
   const stay = document.getElementById("stay");
   const exit = document.getElementById("exit");
-  const dateFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const remoteKeys = { 13: "Enter", 37: "ArrowLeft", 38: "ArrowUp", 39: "ArrowRight", 40: "ArrowDown", 10009: "Back", 65376: "Done" };
 
   const focusKey = "yktv.focus";
@@ -76,7 +123,6 @@
   const inputFallback = "For HDMI, press Home and open Connected Devices.";
   const busy = "The TV is still responding. Try again in a moment.";
   const unsaved = "Changes apply for this session. Settings could not be saved.";
-  let preferences = loadPreferences();
   let preferencesUnsaved = false;
   let rememberedKey = "";
   try {
@@ -84,28 +130,23 @@
   } catch {}
 
   let rows = favorites;
-  let selectedKey = favorites.find(row => row.key === rememberedKey)?.key || favorites[0].key;
+  let selectedButton = null;
+  let selectedIndex = Math.max(0, favorites.findIndex(row => row.key === rememberedKey));
+  let selectedKey = favorites[selectedIndex].key;
   let restoreInput = /^hdmi-[1-9][0-9]*$/.test(rememberedKey) ? rememberedKey : "";
+  let statusText = "";
+  let detailText = "";
+  let hdmiKey = "";
   let enterHeld = false;
   let pending = null;
   let visible = null;
 
-  function cleanName(value) {
-    return value.trim().slice(0, 20).replace(/[\uD800-\uDBFF]$/, "").trimEnd();
-  }
-
-  function loadPreferences() {
-    const result = { ...defaults };
-    try {
-      const stored = JSON.parse(window.localStorage.getItem(storageKey));
-      if (!stored || typeof stored !== "object" || Array.isArray(stored)) return result;
-      if (themeOptions.some(({ value }) => value === stored.theme)) result.theme = stored.theme;
-      if (typeof stored.name === "string") result.name = cleanName(stored.name);
-      for (const [key, values] of Object.entries(choices)) {
-        if (values.has(stored[key])) result[key] = stored[key];
-      }
-    } catch {}
-    return result;
+  function setStatus(text) {
+    if (statusText === text) return;
+    statusText = text;
+    status.textContent = text;
+    if (text) home.dataset.status = "true";
+    else delete home.dataset.status;
   }
 
   function savePreference(key, value) {
@@ -113,7 +154,7 @@
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(preferences));
       preferencesUnsaved = false;
-      if (status.textContent === unsaved) status.textContent = "";
+      if (statusText === unsaved) setStatus("");
     } catch {
       preferencesUnsaved = true;
     }
@@ -122,7 +163,8 @@
   }
 
   function renderPreferences() {
-    root.dataset.theme = preferences.theme;
+    horizontal = themes[preferences.theme].horizontal;
+    if (root.dataset.theme !== preferences.theme) root.dataset.theme = preferences.theme;
     themeValue.textContent = themes[preferences.theme].label;
     nameValue.textContent = preferences.name || "None";
     for (const { key, label } of preferenceOptions) {
@@ -146,7 +188,7 @@
   }
 
   function openSettings() {
-    if (!visible || root.dataset.hdmi || pending?.waiting || dialog.open || settingsDialog.open) return;
+    if (!visible || hdmiKey || pending?.waiting || dialog.open || settingsDialog.open) return;
     settingsDialog.showModal();
     showSettingsPage("preferences", themesControl);
   }
@@ -154,8 +196,8 @@
   function closeSettings() {
     settingsDialog.close();
     owner.value = preferences.name;
-    select(rows.findIndex(row => row.key === selectedKey));
-    if (preferencesUnsaved) status.textContent = unsaved;
+    select(selectedIndex);
+    if (preferencesUnsaved) setStatus(unsaved);
   }
 
   function backFromSettings() {
@@ -216,27 +258,36 @@
   }
 
   function normalize(name) {
+    if (/^[a-z0-9]+(?: [a-z0-9]+)*$/i.test(name)) return name.toLowerCase();
     return name.replace(/[™®©]/g, "").normalize("NFKC").trim().toLowerCase().replace(/[\s-]+/g, " ");
   }
 
   function resolveApps(apps) {
-    const installed = apps.filter(app =>
-      app && typeof app.id === "string" && /^\S+$/.test(app.id) &&
-      app.id !== "YKTVLaunch.YKTV" && app.show !== false
-    );
     const targets = new Map();
-    for (const { key, label, id, ids, aliases = [] } of favorites) {
-      const known = (ids || [id]).find(candidate => installed.some(app => app.id === candidate));
-      if (known) {
-        targets.set(key, known);
-        continue;
-      }
-      if (id) continue;
-      const names = [normalize(label), ...aliases];
-      const matches = new Set(installed
-        .filter(app => typeof app.name === "string" && names.includes(normalize(app.name)))
-        .map(app => app.id));
-      if (matches.size === 1) targets.set(key, matches.values().next().value);
+    for (const app of apps) {
+      const id = app?.id;
+      const row = appsById.get(id);
+      if (!row || app.show === false) continue;
+      const previous = targets.get(row.key);
+      if (!previous || (row.ids && row.ids.indexOf(id) < row.ids.indexOf(previous))) targets.set(row.key, id);
+    }
+    if (favorites.every(row => row.id || targets.has(row.key))) return targets;
+
+    const matches = new Map();
+    for (const app of apps) {
+      const name = app?.name;
+      if (typeof name !== "string" || !name) continue;
+      const first = name[0];
+      if (first >= "!" && first <= "~" && !appInitials.has(first)) continue;
+      const key = appsByName.get(normalize(name));
+      if (!key || targets.has(key) || app.show === false) continue;
+      const id = app.id;
+      if (typeof id !== "string" || !/^\S+$/.test(id) || id === "YKTVLaunch.YKTV") continue;
+      const previous = matches.get(key);
+      matches.set(key, previous === undefined || previous === id ? id : null);
+    }
+    for (const [key, id] of matches) {
+      if (id) targets.set(key, id);
     }
     return targets;
   }
@@ -250,19 +301,28 @@
     }
   }
 
+  function cleanDeviceName(value) {
+    if (typeof value !== "string") return "";
+    const name = value.trim();
+    return name && !/^hdmi\s*\d*$/i.test(name) ? name : "";
+  }
+
   function hdmiRows(connected) {
     const ports = new Map();
-    if (!Array.isArray(connected)) return [];
-    for (const source of connected) {
-      if (source?.type !== "HDMI" || !Number.isInteger(source.number) || source.number < 1) continue;
+    for (let i = 0; i < connected.length; i++) {
+      const source = connected[i];
+      if (source?.type !== "HDMI") continue;
       const port = source.number;
+      if (!Number.isInteger(port) || port < 1) continue;
       const portLabel = "HDMI " + port;
-      const title = [consoleNames[port], source.deviceName, source.name, source.label, source.title]
-        .find(value => typeof value === "string" && value.trim() && !/^hdmi\s*\d*$/i.test(value.trim()));
-      if (ports.has(port) && (!title || ports.get(port).label !== portLabel)) continue;
+      const previous = ports.get(port);
+      if (previous && previous.label !== portLabel) continue;
+      const title = cleanDeviceName(consoleNames[port]) || cleanDeviceName(source.deviceName) ||
+        cleanDeviceName(source.name) || cleanDeviceName(source.label) || cleanDeviceName(source.title);
+      if (!title && previous) continue;
       ports.set(port, {
         key: "hdmi-" + port,
-        label: title?.trim() || portLabel,
+        label: title || portLabel,
         detail: title ? portLabel + " · Connected" : "Connected input",
         portLabel,
         source
@@ -283,72 +343,120 @@
     if (userMoved) restoreInput = "";
     const row = rows[index];
     const button = menu.children[index];
-    const previous = menu.querySelector('[aria-current="true"]');
+    const prev = selectedButton;
+    const canFocus = visible && !dialog.open && !settingsDialog.open && !hdmiKey;
+    if (prev !== button) button.tabIndex = 0;
+    if (canFocus && document.activeElement !== button) button.focus({ preventScroll: true });
 
-    if (selectedKey !== row.key) status.textContent = "";
+    if (selectedKey !== row.key && statusText) setStatus("");
+    selectedIndex = index;
     selectedKey = row.key;
-    selectionDetail.textContent = row.detail || "";
-    if (previous && previous !== button) {
-      previous.removeAttribute("aria-current");
-      previous.tabIndex = -1;
+    const detail = row.detail || "";
+    if (detailText !== detail) {
+      detailText = detail;
+      selectionDetail.textContent = detail;
     }
-    button.setAttribute("aria-current", "true");
-    button.tabIndex = 0;
-
-    if (visible && !dialog.open && !settingsDialog.open && !root.dataset.hdmi) {
-      button.focus({ preventScroll: true });
+    if (prev !== button) {
+      if (prev) {
+        prev.tabIndex = -1;
+        prev.removeAttribute("aria-current");
+      }
+      selectedButton = button;
+      button.setAttribute("aria-current", "true");
+    }
+    if (canFocus && rows.length > visibleTiles) {
       button.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
   }
 
-  function drawMenu(nextRows, preferredKey = selectedKey) {
-    const unchanged = menu.children.length === nextRows.length &&
-      nextRows.every((row, i) => row.key === rows[i].key && row.label === rows[i].label && row.detail === rows[i].detail);
-    if (unchanged && preferredKey === selectedKey) {
-      rows = nextRows;
-      return;
-    }
-    const previousIndex = rows.findIndex(row => row.key === selectedKey);
-    const disconnected = pending && !nextRows.some(row => row.key === pending.key);
-    const lostVideo = root.dataset.hdmi && !nextRows.some(row => row.key === root.dataset.hdmi);
+  function createMenuButton(row) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = row.label;
+    button.dataset.brand = row.source ? "hdmi" : row.key;
+    button.dataset.detail = row.detail || "";
+    if (row.key === "youtube") button.setAttribute("aria-label", "YouTube via TizenTube");
+    button.tabIndex = -1;
+    return button;
+  }
+
+  function updateInputButtons(nextRows) {
+    const start = favorites.length;
+    const toInsert = new Map();
+    for (let i = start; i < nextRows.length; i++) toInsert.set(nextRows[i].key, nextRows[i]);
+    const disconnected = pending && pending.key.startsWith("hdmi-") && !toInsert.has(pending.key);
+    const lostVideo = hdmiKey && !toInsert.has(hdmiKey);
     const reportDisconnect = lostVideo || (disconnected && pending.waiting);
     if (lostVideo) hideInput();
     if (disconnected) clearPending();
-    rows = nextRows;
-    const buttons = rows.map(row => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = row.label;
-      button.dataset.brand = row.source ? "hdmi" : row.key;
-      button.dataset.detail = row.detail || "";
-      if (row.key === "youtube") button.setAttribute("aria-label", "YouTube via TizenTube");
-      button.tabIndex = -1;
-      return button;
-    });
-    menu.replaceChildren(...buttons);
 
-    const index = rows.findIndex(row => row.key === preferredKey);
+    for (let i = menu.children.length - 1; i >= start; i--) {
+      const previous = rows[i];
+      const row = toInsert.get(previous.key);
+      const button = menu.children[i];
+      if (!row) {
+        menu.removeChild(button);
+        continue;
+      }
+      toInsert.delete(row.key);
+      if (row.label !== previous.label) button.textContent = row.label;
+      if (row.detail !== previous.detail) button.dataset.detail = row.detail || "";
+    }
+
+    for (let i = start; i < nextRows.length && toInsert.size; i++) {
+      const row = nextRows[i];
+      if (!toInsert.delete(row.key)) continue;
+      menu.insertBefore(createMenuButton(row), menu.children[i] || null);
+    }
+    return reportDisconnect;
+  }
+
+  function drawMenu(nextRows, preferredKey = selectedKey) {
+    const childCount = menu.children.length;
+    let changed = childCount !== nextRows.length;
+    for (let i = favorites.length; !changed && i < nextRows.length; i++) {
+      const previous = rows[i];
+      const next = nextRows[i];
+      changed = next.key !== previous.key || next.label !== previous.label || next.detail !== previous.detail;
+    }
+    if (!changed && preferredKey === selectedKey) {
+      rows = nextRows;
+      return;
+    }
+
+    const previousIndex = selectedIndex;
+    let reportDisconnect = false;
+    if (!childCount) {
+      for (const row of nextRows) menu.insertBefore(createMenuButton(row), null);
+    } else if (changed) {
+      reportDisconnect = updateInputButtons(nextRows);
+    }
+    rows = nextRows;
+
+    const index = rows[previousIndex]?.key === preferredKey
+      ? previousIndex
+      : rows.findIndex(row => row.key === preferredKey);
     select(index < 0 ? Math.min(previousIndex, rows.length - 1) : index);
-    if (reportDisconnect) status.textContent = "HDMI input disconnected.";
+    if (reportDisconnect) setStatus("HDMI input disconnected.");
   }
 
   function clearPending() {
     if (pending) window.clearTimeout(pending.timeout);
-    if (status.textContent === busy) status.textContent = "";
+    if (statusText === busy) setStatus("");
     pending = null;
   }
 
   function request(opening, fallback, run) {
     const action = { key: selectedKey, waiting: true };
     pending = action;
-    status.textContent = opening;
+    setStatus(opening);
     const finish = () => {
       if (pending !== action) return false;
       clearPending();
       return action.waiting;
     };
     const fail = () => {
-      if (finish()) status.textContent = fallback;
+      if (finish()) setStatus(fallback);
     };
     action.timeout = window.setTimeout(fail, 5000);
     try {
@@ -362,7 +470,7 @@
     if (!visible) return;
     if (dialog.open) dialog.close();
     if (!device) {
-      status.textContent = "Exit is available on the TV.";
+      setStatus("Exit is available on the TV.");
       return;
     }
     rememberFocus();
@@ -373,7 +481,8 @@
   }
 
   function hideInput() {
-    if (root.dataset.hdmi) {
+    if (hdmiKey) {
+      hdmiKey = "";
       delete root.dataset.hdmi;
       if (visible) tick(visible);
     }
@@ -383,17 +492,20 @@
   }
 
   function showInput(row, fallback) {
-    status.textContent = "";
+    setStatus("");
     const video = device.tvwindow;
     if (typeof video.show !== "function" || typeof video.hide !== "function") return;
     const view = visible;
     request("Displaying " + row.portLabel + "…", fallback, (fail, finish) => {
+      profile?.start("display");
       video.show(() => {
         if (finish()) {
+          profile?.end("display");
+          hdmiKey = row.key;
           root.dataset.hdmi = row.key;
           window.clearTimeout(view.clock);
-          status.textContent = "";
-        } else if (visible === view && !pending && !root.dataset.hdmi) {
+          setStatus("");
+        } else if (visible === view && !pending && !hdmiKey) {
           hideInput();
         }
       }, fail, ["0%", "0%", "100%", "100%"], "MAIN", "BEHIND");
@@ -401,14 +513,14 @@
   }
 
   function activate() {
-    if (!visible || root.dataset.hdmi || pending?.waiting) return;
+    if (!visible || hdmiKey || pending?.waiting) return;
     if (pending) {
-      status.textContent = busy;
+      setStatus(busy);
       return;
     }
-    const row = rows.find(item => item.key === selectedKey);
+    const row = rows[selectedIndex];
     if (!device) {
-      status.textContent = "Preview selected " + row.label + ".";
+      setStatus("Preview selected " + row.label + ".");
       return;
     }
 
@@ -416,13 +528,17 @@
     rememberFocus();
     if (row.source) {
       if (!visible.sourcesReady) {
-        status.textContent = checkingInputs;
+        setStatus(checkingInputs);
         return;
       }
       const fallback = "Press Source or choose " + row.portLabel + " under Connected Devices on Home.";
       request("Switching to " + row.label + "…", fallback, (fail, finish) => {
+        profile?.start("switch");
         device.tvwindow.setSource(row.source, () => {
-          if (finish()) showInput(row, fallback);
+          if (finish()) {
+            profile?.end("switch");
+            showInput(row, fallback);
+          }
         }, fail);
       });
       return;
@@ -430,14 +546,14 @@
 
     const discovered = visible.appIds?.get(row.key);
     if (row.id && !discovered && installedId(row.id) === false) {
-      status.textContent = "TizenTube Standalone was not found on this TV.";
+      setStatus("TizenTube Standalone was not found on this TV.");
       return;
     }
     const id = discovered || row.id || row.ids.find(installedId);
     if (!id) {
-      if (visible.appIds === undefined) status.textContent = checkingApps;
-      else if (visible.appIds === null) status.textContent = "App list unavailable. Open " + row.label + " from Samsung Home.";
-      else status.textContent = row.label + " was unavailable. Open it from Samsung Home.";
+      if (visible.appIds === undefined) setStatus(checkingApps);
+      else if (visible.appIds === null) setStatus("App list unavailable. Open " + row.label + " from Samsung Home.");
+      else setStatus(row.label + " was unavailable. Open it from Samsung Home.");
       return;
     }
     const fallback = row.key === "youtube"
@@ -449,36 +565,41 @@
     });
   }
 
+  function showText(element, value) {
+    if (element.textContent !== value) element.textContent = value;
+    if (element.hidden !== !value) element.hidden = !value;
+  }
+
   function renderHome(now) {
     const hour = now.getHours();
     const period = hour < 5 || hour >= 21 ? "night" : hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
-    root.dataset.period = period;
+    if (root.dataset.period !== period) root.dataset.period = period;
     const salutation = period === "night" ? "Good evening" : "Good " + period;
-    greeting.hidden = preferences.greeting === "off";
-    greeting.textContent = greeting.hidden ? "" : (preferences.greeting === "welcome" ? "Welcome back" : salutation) +
-      (preferences.name ? ", " + preferences.name : "");
+    showText(greeting, preferences.greeting === "off" ? "" : (preferences.greeting === "welcome" ? "Welcome back" : salutation) +
+      (preferences.name ? ", " + preferences.name : ""));
 
-    time.hidden = preferences.clock === "off";
-    if (time.hidden) {
-      time.textContent = "";
-    } else {
+    let clock = "";
+    if (preferences.clock !== "off") {
       const minutes = String(now.getMinutes()).padStart(2, "0");
-      time.textContent = preferences.clock === "24"
+      clock = preferences.clock === "24"
         ? String(hour).padStart(2, "0") + ":" + minutes
         : (hour % 12 || 12) + ":" + minutes + (hour < 12 ? " AM" : " PM");
     }
-    date.hidden = !preferences.date;
-    date.textContent = date.hidden ? "" : dateFormat.format(now);
-    summary.hidden = !preferences.summary;
+    showText(time, clock);
+    showText(date, preferences.date ? weekdays[now.getDay()] + ", " + months[now.getMonth()] + " " + now.getDate() : "");
+    if (summary.hidden !== !preferences.summary) summary.hidden = !preferences.summary;
+    const hideClock = time.hidden && date.hidden;
+    if (clockSection.hidden !== hideClock) clockSection.hidden = hideClock;
+    const hideWelcome = greeting.hidden && summary.hidden;
+    if (welcomeSection.hidden !== hideWelcome) welcomeSection.hidden = hideWelcome;
   }
 
   function setInputCount(count) {
-    inputCount.hidden = count === null;
-    inputCount.textContent = inputCount.hidden ? "" : count + (count === 1 ? " HDMI input" : " HDMI inputs");
+    showText(inputCount, count === null ? "" : count + (count === 1 ? " HDMI input" : " HDMI inputs"));
   }
 
   function tick(view) {
-    if (!view || visible !== view || root.dataset.hdmi) return;
+    if (!view || visible !== view || hdmiKey) return;
     window.clearTimeout(view.clock);
     const now = new Date();
     renderHome(now);
@@ -491,19 +612,26 @@
 
   function show() {
     if (document.hidden || visible) return;
+    profile?.start("menu");
     const view = { clock: null, listener: null, sourcesReady: false };
     visible = view;
-    status.textContent = "";
+    setStatus("");
     if (device) setInputCount(null);
-    select(rows.findIndex(row => row.key === selectedKey));
     tick(view);
-    if (!device) return;
+    if (device) discover(view);
+    if (!menu.children.length) drawMenu(favorites);
+    else if (!view.sourcesReady || document.activeElement !== selectedButton) select(selectedIndex);
+    profile?.end("menu");
+  }
 
+  function discover(view) {
     const updateApps = apps => {
       if (visible !== view) return;
       view.appIds = Array.isArray(apps) ? resolveApps(apps) : null;
-      if (status.textContent === checkingApps) status.textContent = "";
+      profile?.end("apps", view.appIds !== null);
+      if (statusText === checkingApps) setStatus("");
     };
+    profile?.start("apps");
     try {
       device.application.getAppsInfo(updateApps, () => updateApps(null));
     } catch {
@@ -512,15 +640,18 @@
 
     const updateSources = info => {
       if (visible !== view) return;
-      if ([checkingInputs, inputFallback].includes(status.textContent)) status.textContent = "";
       view.sourcesReady = true;
       const connected = info?.connected;
-      const inputs = hdmiRows(connected);
-      setInputCount(Array.isArray(connected) ? inputs.length : null);
-      drawMenu(favorites.concat(inputs), restoreInput || selectedKey);
+      const inputs = Array.isArray(connected) ? hdmiRows(connected) : null;
+      const count = inputs?.length ?? null;
+      if (statusText === checkingInputs || (inputs && statusText === inputFallback)) setStatus("");
+      setInputCount(count);
+      drawMenu(inputs ? favorites.concat(inputs) : favorites, restoreInput || selectedKey);
+      profile?.end("inputs", inputs !== null);
       restoreInput = "";
-      if (!Array.isArray(connected) && !status.textContent) status.textContent = inputFallback;
+      if (!inputs && !statusText) setStatus(inputFallback);
     };
+    profile?.start("inputs");
     try {
       view.listener = device.systeminfo.addPropertyValueChangeListener("VIDEOSOURCE", updateSources);
     } catch {}
@@ -539,7 +670,7 @@
     const view = visible;
     rememberFocus();
     visible = null;
-    if (root.dataset.hdmi) hideInput();
+    if (hdmiKey) hideInput();
     window.clearTimeout(view.clock);
     clearPending();
     enterHeld = false;
@@ -570,12 +701,12 @@
       case "BrowserBack":
         event.preventDefault();
         if (event.repeat) return;
-        if (root.dataset.hdmi) {
+        if (hdmiKey) {
           hideInput();
-          select(rows.findIndex(row => row.key === selectedKey));
+          select(selectedIndex);
         } else if (pending?.waiting) {
           pending.waiting = false;
-          status.textContent = "";
+          setStatus("");
         } else if (settingsDialog.open) {
           backFromSettings();
         } else if (dialog.open) dialog.close();
@@ -590,19 +721,17 @@
           return;
         }
         event.preventDefault();
-        if (root.dataset.hdmi || pending?.waiting) return;
+        if (hdmiKey || pending?.waiting) return;
         const forward = key === "ArrowDown" || key === "ArrowRight";
         if (dialog.open) {
           (forward ? exit : stay).focus();
         } else {
-          const horizontal = themes[preferences.theme].horizontal;
           const shortcut = horizontal ? key === "ArrowUp" : key === "ArrowLeft" || key === "ArrowRight";
           if (shortcut) {
             if (!event.repeat) openSettings();
             return;
           }
-          const index = rows.findIndex(row => row.key === selectedKey);
-          const next = index + (forward ? 1 : -1);
+          const next = selectedIndex + (forward ? 1 : -1);
           if (next >= 0 && next < rows.length) select(next, true);
         }
         break;
@@ -628,7 +757,7 @@
 
   menu.addEventListener("click", event => {
     const index = Array.from(menu.children).indexOf(event.target);
-    if (index < 0 || !visible || root.dataset.hdmi || dialog.open || settingsDialog.open || pending?.waiting) return;
+    if (index < 0 || !visible || hdmiKey || dialog.open || settingsDialog.open || pending?.waiting) return;
     select(index, true);
     activate();
   });
@@ -659,7 +788,7 @@
   stay.addEventListener("click", () => dialog.close());
   exit.addEventListener("click", exitLauncher);
   dialog.addEventListener("close", () => {
-    select(rows.findIndex(row => row.key === selectedKey));
+    select(selectedIndex);
   });
   document.addEventListener("keydown", handleKey);
   document.addEventListener("keyup", event => {
@@ -675,6 +804,7 @@
   renderPreferences();
   favoriteCount.textContent = favorites.length + (favorites.length === 1 ? " favorite" : " favorites");
   setInputCount(demo ? samplePorts.length : null);
-  drawMenu(demo ? favorites.concat(hdmiRows(samplePorts)) : favorites);
+  if (demo) drawMenu(favorites.concat(hdmiRows(samplePorts)));
   show();
+  if (!menu.children.length) drawMenu(favorites);
 })();

@@ -7,7 +7,7 @@ from re import sub
 
 root = Path(__file__).resolve().parents[1]
 app = root / "app"
-mime = {".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
+mime = {".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
 
 
 def data_url(path):
@@ -48,7 +48,7 @@ launcher = inline(app / "index.html", "styles.css", "launcher.js")
 viewer = inline(root / "index.html", "demo/viewer.css", "demo/viewer.js")
 viewer = viewer.replace("app/assets/icon.png", data_url(app / "assets/icon.png"))
 viewer = replace_once(viewer, 'src="app/index.html?demo"', f'srcdoc="{escape(launcher, quote=True)}"')
-output = root / "dist" / "YKTV-V1-demo.html"
+output = root / "dist" / "YKTV-V2-demo.html"
 output.parent.mkdir(exist_ok=True)
 output.write_text(viewer)
 print(output)
