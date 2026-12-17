@@ -7,6 +7,7 @@
         content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'">
   <title>YKTV</title>
   <link rel="icon" href="assets/icon.png">
+  <script defer src="catalog.js"></script>
   <script defer src="launcher.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -39,9 +40,11 @@
     <div class="bar">
       <h2 id="settings-heading">Settings</h2>
       <button id="settings-back" type="button">Back</button>
+      <button id="finish-apps" type="button" hidden>Done</button>
     </div>
     <section id="preferences" aria-label="Home screen settings">
       <button id="themes" type="button"><span>Themes</span><span id="theme-value"></span></button>
+      <button id="manage-apps" type="button"><span>Manage apps</span><span id="app-count"></span></button>
       <button id="greeting-mode" type="button"><span>Greeting</span><span id="greeting-value"></span></button>
       <button id="edit-name" type="button"><span>Your name</span><span id="name-value"></span></button>
       <button id="clock-mode" type="button"><span>Clock</span><span id="clock-value"></span></button>
@@ -58,6 +61,73 @@
       <label for="owner">Name to use in your greeting</label>
       <input id="owner" type="text" maxlength="20" autocomplete="off" placeholder="Optional">
       <button id="save-name" type="button">Save</button>
+    </section>
+    <section id="app-picker" aria-label="Home shortcuts" hidden>
+      <div class="bar picker-summary">
+        <p id="picker-count" aria-live="polite"></p>
+        <button id="get-apps" type="button">Get apps</button>
+        <button id="picker-inputs" type="button" aria-pressed="false">Show HDMI inputs</button>
+      </div>
+      <div id="app-list" role="group" aria-label="Apps"></div>
+      <p id="picker-status" role="status"></p>
+    </section>
+    <section id="store" hidden>
+      <p class="store-intro">Choose a community app to install or add to Home.</p>
+      <div id="store-list" role="group" aria-label="Community apps"></div>
+      <div class="store-footer">
+        <div>
+          <p id="store-empty" hidden>The community catalog is unavailable.</p>
+          <small>App catalog by Apps2Samsung community packages, CC BY-SA 4.0<br>github.com/Apps2Samsung/tizen-community-packages</small>
+        </div>
+        <button id="store-more-button" type="button">More options</button>
+      </div>
+    </section>
+    <section id="store-app" hidden>
+      <p id="store-app-detail" class="store-intro"></p>
+      <div id="store-install" class="store-guide">
+        <div id="store-tv-guide" hidden>
+          <h3>Install with your remote</h3>
+          <p>Choose <strong>Get on TV</strong> to open <strong id="store-tv-name"></strong> in TV-Store. Confirm the install there, then return here.</p>
+          <h3>Or use your phone</h3>
+          <p>Scan the code to install with Apps2Samsung on the same network.</p>
+        </div>
+        <div id="store-phone-guide">
+          <h3>Install with your phone</h3>
+          <ol>
+            <li>Set up Developer Mode. Connect your phone and TV to the same network.</li>
+            <li>Scan to open <strong id="store-installer-name"></strong> in Apps2Samsung, a third-party installer.</li>
+            <li>Choose your TV and confirm on your phone. Then check here.</li>
+          </ol>
+        </div>
+        <img id="store-code" class="store-code" alt="">
+      </div>
+      <p id="store-installed" class="store-intro" hidden></p>
+      <div class="store-controls">
+        <button id="get-on-tv" class="store-primary" type="button" hidden>Get on TV</button>
+        <button id="check-install" class="store-primary" type="button">Check installation</button>
+        <button id="store-shortcut" class="store-primary" type="button">Add to Home</button>
+        <button id="store-done" type="button" hidden>Done</button>
+      </div>
+    </section>
+    <section id="store-more" hidden>
+      <div class="store-guide">
+        <div>
+          <h3>More apps with your remote</h3>
+          <p>Scan to get TV-Store. Complete its one-time setup in Apps2Samsung. Then choose Get on TV in YKTV.</p>
+          <h3>Install a custom file</h3>
+          <p>Plug the USB drive into your computer. In Apps2Samsung, choose your TV and Custom WGT / TPK, then select a trusted .wgt or .tpk file. Requires Developer Mode.</p>
+          <h3>Keep your subscription apps</h3>
+          <p>Keep Netflix, Hulu, Disney+, and Prime Video during cleanup. Manage apps changes shortcuts. Use Apps2Samsung to uninstall removable apps only if you can get them again.</p>
+        </div>
+        <figure>
+          <img class="store-code" src="assets/apps2samsung.png" alt="QR code to get TV-Store in Apps2Samsung">
+          <figcaption>Get TV-Store</figcaption>
+        </figure>
+      </div>
+      <div class="store-controls">
+        <button id="community-apps" type="button">Open installed TV-Store</button>
+        <button id="refresh-apps" type="button">Refresh installed apps</button>
+      </div>
     </section>
     <p id="settings-note" role="status"></p>
   </dialog>

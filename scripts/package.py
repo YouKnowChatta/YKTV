@@ -2,15 +2,18 @@ from pathlib import Path
 from xml.etree import ElementTree
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
+from store import offers
+
 
 root = Path(__file__).resolve().parents[1]
 app = root / "app"
 output = root / "dist"
 themes = ("arcade", "orbital", "palms", "wildstyle")
 files = (
-    "config.xml", "index.html", "styles.css", "launcher.js",
-    "assets/arcade.woff2", "assets/icon.png", "assets/icons.svg", "assets/wide.svg",
+    "config.xml", "index.html", "styles.css", "catalog.js", "launcher.js",
+    "assets/arcade.woff2", "assets/icon.png", "assets/icons.svg", "assets/wide.svg", "assets/apps2samsung.png",
     *(f"assets/{folder}/{theme}.jpg" for folder in ("themes", "previews") for theme in themes),
+    *(offer[key] for offer in offers for key in ("code", "icon")),
 )
 
 

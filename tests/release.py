@@ -1,9 +1,11 @@
 from base64 import b64decode, b64encode
 from hashlib import sha256
 from html.parser import HTMLParser
+from json import loads
 from pathlib import Path
 from re import DOTALL, findall
 from unittest import TestCase, main
+from urllib.parse import parse_qs, urlsplit
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -17,6 +19,7 @@ class Resources(HTMLParser):
     def __init__(self, source):
         super().__init__()
         self.urls = []
+        self.offers = []
         self.frames = []
         self.feed(source)
         self.close()
@@ -25,6 +28,8 @@ class Resources(HTMLParser):
         attrs = dict(attrs)
         if tag != "a":
             self.urls.extend(attrs[key] for key in ("href", "src") if key in attrs)
+        elif attrs.get("class") == "app":
+            self.offers.append(attrs["href"])
         if tag == "iframe":
             self.frames.append(attrs.get("srcdoc"))
 
@@ -41,10 +46,11 @@ class Release(TestCase):
                 self.assertEqual(archive.read(name), path.read_bytes(), name)
             manifest = ElementTree.fromstring(archive.read("config.xml"))
             application = manifest.find("{http://tizen.org/ns/widgets}application")
-            self.assertEqual(manifest.get("version"), "2.0.0")
+            self.assertEqual(manifest.get("version"), "2.2.0")
             self.assertEqual(application.get("id"), "YKTVLaunch.YKTV")
             self.assertEqual(application.get("required_version"), "9.0")
             html = Resources(archive.read("index.html").decode())
+            self.assertLess(html.urls.index("catalog.js"), html.urls.index("launcher.js"))
             css = archive.read("styles.css").decode()
             for url in html.urls + findall(r'url\("([^"]+)"\)', css):
                 self.assertIn(url, names)
@@ -62,7 +68,7 @@ class Release(TestCase):
             xml = ElementTree.fromstring(probe.read("config.xml"))
             base = ElementTree.fromstring(normal.read("config.xml"))
             self.assertEqual(xml.get("id"), base.attrib["id"] + "/profile")
-            self.assertEqual(xml.get("version"), "2.0.0")
+            self.assertEqual(xml.get("version"), "2.2.0")
             self.assertEqual(xml.find("{http://www.w3.org/ns/widgets}name").text, "YKTV Profile")
             app_id = xml.find("{http://tizen.org/ns/widgets}application")
             self.assertEqual(app_id.get("id"), "YKTVProf02.Profile")
@@ -85,7 +91,8 @@ class Release(TestCase):
         self.assertNotIn("profile.js", launcher)
         self.assertIn((root / "demo" / "viewer.js").read_text(), source)
         for page in (source, launcher):
-            for url in Resources(page).urls + findall(r'url\("([^"]+)"\)', page):
+            style, = findall("<style>(.*?)</style>", page, flags=DOTALL)
+            for url in Resources(page).urls + findall(r'url\("([^"]+)"\)', style):
                 self.assertTrue(url.startswith("data:"), url[:80])
         for block in ("script", "style"):
             code, = findall(f"<{block}>(.*?)</{block}>", launcher, flags=DOTALL)
@@ -102,6 +109,32 @@ class Release(TestCase):
         source = (dist / "YKTV-V2-demo.html").read_text()
         data, = findall(r'href="data:text/plain;charset=utf-8;base64,([^"]+)"', source)
         self.assertEqual(b64decode(data, validate=True), notice + b"\n" + (root / "LICENSE").read_bytes())
+
+    def test_store(self):
+        store = (dist / "YKTV-Store.html").read_text()
+        page = Resources(store)
+        self.assertTrue(all(url.startswith("data:") for url in page.urls))
+        self.assertIn("Apps2Samsung community packages", store)
+        self.assertIn("CC BY-SA 4.0", store)
+        demo, = Resources((dist / "YKTV-V2-demo.html").read_text()).frames
+        with ZipFile(dist / "YKTV-V2-unsigned.wgt") as archive:
+            entries = loads(archive.read("catalog.js").decode().strip().removeprefix("window.yktvCatalog = ").removesuffix(";"))
+            self.assertGreater(len(entries), 0)
+            self.assertEqual(len(entries), len(page.offers))
+            for key in ("key", "id", "code", "icon"):
+                self.assertEqual(len(entries), len({entry[key] for entry in entries}))
+            for entry, url in zip(entries, page.offers):
+                link = urlsplit(url)
+                self.assertEqual((link.scheme, link.netloc, link.path), ("https", "apps2samsung.com", "/install/"))
+                expected = {"app": [entry["name"]]}
+                if "file" in entry:
+                    expected["file"] = [entry["file"]]
+                self.assertEqual(parse_qs(link.query), expected)
+                for key in ("code", "icon"):
+                    image = "data:image/png;base64," + b64encode(archive.read(entry[key])).decode()
+                    self.assertIn(image, demo)
+                    if key == "icon":
+                        self.assertIn(image, page.urls)
 
 
 if __name__ == "__main__":

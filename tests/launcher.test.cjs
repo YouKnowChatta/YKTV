@@ -8,12 +8,20 @@ const { runInNewContext } = require("node:vm");
 
 const app = path.join(__dirname, "..", "app");
 const html = fs.readFileSync(path.join(app, "index.html"), "utf8");
-const script = fs.readFileSync(path.join(app, html.match(/<script defer src="([^"]+)"/)[1]), "utf8");
+const scripts = Array.from(html.matchAll(/<script defer src="([^"]+)"/g), ([, file]) => ({
+  code: fs.readFileSync(path.join(app, file), "utf8"), filename: file
+}));
 const favorites = ["YouTube", "Hulu", "Netflix", "Prime Video", "Browser"];
 const preferenceKey = "yktv.preferences.v1";
 const defaults = { theme: "arcade", greeting: "time", name: "", clock: "12", date: true, summary: true };
 
-function load(tizen, storage = new Map(), search = "", location = {}) {
+const legacyHome = { apps: ["youtube", "hulu", "netflix", "prime", "browser"], inputs: true };
+
+function legacyStorage() {
+  return new Map([[preferenceKey, JSON.stringify(defaults)]]);
+}
+
+function load(tizen, storage = legacyStorage(), search = "", location = {}) {
   const document = new EventTarget();
   const window = new EventTarget();
   const timers = new Map();
@@ -23,6 +31,7 @@ function load(tizen, storage = new Map(), search = "", location = {}) {
   class Element extends EventTarget {
     children = [];
     dataset = {};
+    style = { setProperty() {} };
     attributes = new Map();
     textContent = "";
     open = false;
@@ -35,6 +44,8 @@ function load(tizen, storage = new Map(), search = "", location = {}) {
     setAttribute(name, value) { this.attributes.set(name, value); }
     removeAttribute(name) { this.attributes.delete(name); }
     insertBefore(child, reference) {
+      const previous = this.children.indexOf(child);
+      if (previous >= 0) this.children.splice(previous, 1);
       const index = reference === null ? this.children.length : this.children.indexOf(reference);
       assert.ok(index >= 0);
       this.children.splice(index, 0, child);
@@ -85,7 +96,7 @@ function load(tizen, storage = new Map(), search = "", location = {}) {
     constructor() { super(now.getTime()); }
   }
 
-  runInNewContext(script, { document, window, Date: FixedDate });
+  for (const { code, filename } of scripts) runInNewContext(code, { document, window, Date: FixedDate }, { filename });
 
   function key(eventName, code, repeat = false) {
     const event = new Event(eventName, { cancelable: true });
@@ -160,6 +171,596 @@ function tv(apps = []) {
   };
   return { tizen, launches, switches, listeners, snapshots, exits: () => exits };
 }
+
+function pickerOption(ui, name, detail) {
+  const option = ui.elements["app-list"].children.find(button => button.children[0].textContent === name &&
+    (!detail || button.children[1]?.textContent.startsWith(detail)));
+  assert.ok(option, name);
+  return option;
+}
+
+test("fresh TVs can skip setup and keep Home blank after HDMI discovery and restart", () => {
+  const device = tv();
+  const storage = new Map();
+  const ui = load(device.tizen, storage);
+  assert.equal(ui.elements["settings-heading"].textContent, "Choose your apps");
+  assert.equal(ui.elements["picker-count"].textContent, "0 apps selected");
+  device.snapshots[0]({ connected: [{ type: "HDMI", number: 1 }] });
+  assert.match(ui.elements["picker-inputs"].textContent, /1 connected/);
+  assert.deepEqual(ui.labels(), ["Add apps"]);
+  assert.equal(ui.elements["app-list"].children.length, 0);
+  assert.equal(ui.focused(), "Get apps");
+  ui.press(38);
+  assert.equal(ui.focused(), "Skip");
+  ui.press(13);
+  assert.equal(ui.elements["settings-dialog"].open, false);
+  assert.equal(ui.focused(), "Add apps");
+  assert.equal(ui.elements["input-count"].hidden, true);
+
+  const restarted = load(device.tizen, storage);
+  device.snapshots[1]({ connected: [{ type: "HDMI", number: 2 }] });
+  assert.deepEqual(restarted.labels(), ["Add apps"]);
+  assert.equal(restarted.elements["settings-dialog"].open, false);
+  assert.deepEqual(device.launches, []);
+  assert.deepEqual(device.switches, []);
+});
+
+test("onboarding and Manage apps share a remote flow that saves additions in selection order", () => {
+  const standalone = "xvvl3S1TT1.TizenTubeStandalone";
+  const platform = tv([
+    { id: standalone, name: "YouTube" },
+    { id: "store.music", name: "Music" },
+    { id: "other.music", name: "Music" },
+    { id: "store.music", name: "Music" },
+    { id: "hidden.app", name: "Hidden", show: false },
+    { id: "bad id", name: "Invalid" },
+    { id: "YKTVLaunch.YKTV", name: "YKTV" },
+    { id: "YKTVProf02.Profile", name: "YKTV Profile" },
+    { id: "stock.YouTube", name: "YouTube" }
+  ]);
+  const storage = new Map();
+  const ui = load(platform.tizen, storage);
+  const names = Array.from(ui.elements["app-list"].children, button => button.children[0].textContent);
+  assert.equal(names.filter(name => name === "Music").length, 2);
+  assert.ok(names.includes("YouTube"));
+  assert.ok(!names.some(name => ["Hidden", "Invalid", "YKTV", "YKTV Profile"].includes(name)));
+
+  const music = pickerOption(ui, "Music", "store.music");
+  music.click();
+  assert.equal(music.attributes.get("aria-pressed"), "true");
+  assert.equal(ui.focusedElement(), music);
+  pickerOption(ui, "TizenTube Standalone").focus();
+  ui.press(13);
+  assert.equal(ui.elements["picker-count"].textContent, "2 of 4 selected");
+  ui.press(39);
+  assert.equal(ui.focused(), "Done");
+  ui.press(13);
+  assert.deepEqual(ui.labels(), ["Music", "TizenTube"]);
+  assert.equal(ui.focused(), "Music");
+  ui.press(13);
+  assert.equal(platform.launches[0].id, "store.music");
+  platform.launches[0].fail();
+  ui.press(39);
+  ui.press(13);
+  assert.equal(platform.launches[1].id, standalone);
+  platform.launches[1].fail();
+
+  ui.press(38);
+  assert.equal(ui.focusedElement(), ui.elements.themes);
+  ui.press(40);
+  assert.equal(ui.focusedElement(), ui.elements["manage-apps"]);
+  ui.press(13);
+  assert.equal(ui.elements["settings-heading"].textContent, "Manage apps");
+  for (const option of [pickerOption(ui, "Music", "store.music"), pickerOption(ui, "TizenTube Standalone")]) {
+    assert.equal(option.attributes.get("aria-pressed"), "true");
+    option.click();
+  }
+  ui.press(10009);
+  assert.equal(ui.focusedElement(), ui.elements["manage-apps"]);
+  ui.press(10009);
+  assert.equal(ui.focused(), "Add apps");
+  const restarted = load(platform.tizen, storage);
+  assert.equal(restarted.elements["settings-dialog"].open, false);
+  restarted.press(13);
+  pickerOption(restarted, "Music", "other.music").click();
+  restarted.press(39);
+  restarted.press(13);
+  restarted.press(13);
+  assert.equal(platform.launches.at(-1).id, "other.music");
+});
+
+test("a fresh Home puts familiar installed apps above utilities without selecting them", () => {
+  const popular = ["Netflix", "Disney+", "Hulu", "YouTube", "Apple TV", "Prime Video", "Spotify", "Twitch"];
+  const clutter = Array.from({ length: 25 }, (_, i) => ({ id: "util." + i, name: "AAA utility " + i }));
+  const apps = popular.map((name, i) => ({ id: "retained." + i, name }));
+  const platform = tv([...clutter, ...apps]);
+  const storage = new Map();
+  const ui = load(platform.tizen, storage);
+  const list = ui.elements["app-list"].children;
+  assert.deepEqual([...list].slice(0, popular.length).map(button => button.children[0].textContent).sort(), [...popular].sort());
+  assert.deepEqual(ui.labels(), ["Add apps"]);
+  pickerOption(ui, "Disney+").click();
+  pickerOption(ui, "Netflix").click();
+  ui.elements["finish-apps"].click();
+  const resumed = load(platform.tizen, storage);
+  assert.deepEqual(resumed.labels(), ["Disney+", "Netflix"]);
+  resumed.press(13);
+  assert.equal(platform.launches[0].id, "retained.1");
+  platform.launches[0].fail();
+  resumed.elements.settings.click();
+  resumed.elements["manage-apps"].click();
+  pickerOption(resumed, "Disney+").click();
+  resumed.elements["finish-apps"].click();
+  assert.deepEqual(resumed.labels(), ["Netflix"]);
+  resumed.elements.settings.click();
+  resumed.elements["manage-apps"].click();
+  assert.equal(pickerOption(resumed, "Disney+").attributes.get("aria-pressed"), "false");
+});
+
+test("HDMI stays opt-in for new Home settings and follows port order when enabled", () => {
+  const platform = tv();
+  const storage = new Map();
+  const ui = load(platform.tizen, storage);
+  const hdmi1 = { type: "HDMI", number: 1 };
+  const hdmi2 = { type: "HDMI", number: 2 };
+  const hdmi3 = { type: "HDMI", number: 3 };
+  platform.snapshots[0]({ connected: [hdmi3, hdmi1] });
+  ui.press(39);
+  assert.equal(ui.focusedElement(), ui.elements["picker-inputs"]);
+  ui.press(13);
+  ui.press(39);
+  ui.press(13);
+  assert.deepEqual(ui.labels(), ["HDMI 1", "HDMI 3"]);
+  assert.equal(ui.elements["input-count"].textContent, "2 HDMI inputs");
+  const notify = [...platform.listeners.values()][0];
+  notify({ connected: [hdmi3, hdmi2] });
+  assert.deepEqual(ui.labels(), ["HDMI 2", "HDMI 3"]);
+  ui.press(13);
+  assert.equal(platform.switches[0].source, hdmi2);
+  platform.switches[0].fail();
+  ui.elements.settings.click();
+  ui.elements["manage-apps"].click();
+  ui.elements["picker-inputs"].click();
+  ui.elements["finish-apps"].click();
+  notify({ connected: [hdmi1, hdmi2] });
+  assert.deepEqual(ui.labels(), ["Add apps"]);
+  assert.equal(ui.elements["input-count"].hidden, true);
+});
+
+test("a delayed catalog keeps the picker usable and ignores callbacks from before resume or retry", () => {
+  const platform = tv();
+  const requests = [];
+  platform.tizen.application.getAppsInfo = (success, failure) => requests.push({ success, failure });
+  const ui = load(platform.tizen, new Map());
+  assert.match(ui.elements["picker-status"].textContent, /Checking installed apps/);
+  requests[0].success([{ id: "LBUAQX1exg.Hulu", name: "Hulu" }]);
+  pickerOption(ui, "Hulu").click();
+  ui.visibility(true);
+  ui.visibility(false);
+  assert.equal(ui.focusedElement(), pickerOption(ui, "Hulu"));
+  ui.timeout();
+  assert.match(ui.elements["picker-status"].textContent, /list unavailable/);
+  requests[0].success([{ id: "stale.music", name: "Stale Music" }]);
+  ui.press(39);
+  ui.press(13);
+  ui.elements.settings.click();
+  ui.elements["manage-apps"].click();
+  requests[1].success([{ id: "later.music", name: "Later Music" }]);
+  requests[2].success([{ id: "fresh.music", name: "Fresh Music" }]);
+  const names = Array.from(ui.elements["app-list"].children, button => button.children[0].textContent);
+  assert.ok(names.includes("Fresh Music"));
+  assert.ok(!names.includes("Stale Music"));
+  assert.ok(!names.includes("Later Music"));
+  assert.equal(pickerOption(ui, "Hulu").attributes.get("aria-pressed"), "true");
+  assert.deepEqual(platform.launches, []);
+});
+
+test("a saved exact shortcut survives removal from the TV and uses its verified ID if discovery is denied", () => {
+  const platform = tv([{ id: "app.music", name: "Music" }]);
+  const storage = new Map();
+  const ui = load(platform.tizen, storage);
+  pickerOption(ui, "Music").click();
+  ui.press(39);
+  ui.press(13);
+  platform.tizen.application.getAppsInfo = success => success([{ id: "replacement.music", name: "Music" }]);
+  const missing = load(platform.tizen, storage);
+  missing.press(13);
+  assert.match(missing.status(), /Music was unavailable/);
+  assert.deepEqual(platform.launches, []);
+  missing.elements.settings.click();
+  missing.elements["manage-apps"].click();
+  const option = pickerOption(missing, "Music", "app.music");
+  assert.equal(option.attributes.get("aria-pressed"), "true");
+  assert.match(option.children[1].textContent, /Not found/);
+
+  platform.tizen.application.getAppsInfo = (_, fail) => fail();
+  platform.tizen.application.getAppInfo = id => ({ id, name: "Music" });
+  const denied = load(platform.tizen, storage);
+  denied.press(13);
+  assert.equal(platform.launches[0].id, "app.music");
+});
+
+test("choosing a familiar name pins that installation, including alternate browsers", () => {
+  const apps = [
+    { id: "variant.Hulu", name: "Hulu" },
+    { id: "org.tizen.netflix-app", name: "Netflix" },
+    { id: "org.tizen.browser", name: "Browser" },
+    { id: "com.samsung.tv.knox-browser", name: "Browser" }
+  ];
+  const storage = new Map();
+  const ui = load(tv(apps).tizen, storage);
+  pickerOption(ui, "Hulu").click();
+  pickerOption(ui, "Netflix").click();
+  pickerOption(ui, "Browser", "com.samsung.tv.knox-browser").click();
+  ui.elements["finish-apps"].click();
+  const changed = tv([
+    { id: "LBUAQX1exg.Hulu", name: "Hulu" },
+    { id: "variant.Netflix", name: "Netflix" },
+    ...apps.slice(2)
+  ]);
+  const restarted = load(changed.tizen, storage);
+  for (const name of ["Hulu", "Netflix"]) {
+    restarted.press(13);
+    assert.ok(restarted.status().includes(name + " was unavailable"));
+    assert.deepEqual(changed.launches, []);
+    restarted.press(39);
+  }
+  restarted.press(13);
+  assert.equal(changed.launches[0].id, "com.samsung.tv.knox-browser");
+});
+
+function storeOption(ui, name) {
+  const option = ui.elements["store-list"].children.find(button =>
+    button.children.some(child => child.className === "store-label" && child.textContent === name));
+  assert.ok(option, name);
+  return option;
+}
+
+test("the store opens by remote, keeps the chosen app through a phone install and adds its exact shortcut", () => {
+  const exactId = "AprZAARz4r.Jellyfin";
+  const apps = [{ id: "tv.music", name: "Music" }, { id: "copy.Jellyfin", name: "Jellyfin" }];
+  const platform = tv(apps);
+  const storage = new Map();
+  const ui = load(platform.tizen, storage);
+  const { elements } = ui;
+  pickerOption(ui, "Music").click();
+  ui.press(37);
+  ui.press(13);
+  assert.equal(elements["settings-heading"].textContent, "YKTV Store");
+  assert.equal(ui.focusedElement(), storeOption(ui, "TizenTube"));
+  ui.press(40);
+  assert.equal(ui.focusedElement(), storeOption(ui, "Jellyfin"));
+  ui.press(13);
+  assert.equal(elements["settings-heading"].textContent, "Jellyfin");
+  assert.equal(elements["store-installer-name"].textContent, "Jellyfin - AVPlay");
+  assert.equal(elements["store-code"].src, "assets/store/jellyfin.png");
+  assert.match(elements["store-code"].alt, /Jellyfin/);
+  assert.equal(ui.focusedElement(), elements["check-install"]);
+  ui.press(13);
+  assert.match(elements["settings-note"].textContent, /hasn’t found Jellyfin/);
+  assert.equal(elements["store-shortcut"].hidden, true);
+
+  apps.push({ id: exactId, name: "Jellyfin", show: false }, { id: exactId, name: "Jellyfin" });
+  ui.press(13);
+  assert.match(elements["settings-note"].textContent, /hidden or disabled/);
+  assert.equal(elements["store-shortcut"].hidden, true);
+  assert.equal(elements["store-install"].hidden, true);
+  apps.splice(-2, 2, { id: exactId, name: "Jellyfin", disabled: true });
+  ui.press(13);
+  assert.equal(elements["store-shortcut"].hidden, true);
+
+  apps.splice(-1, 1, { id: exactId, name: "Jellyfin" }, { id: exactId, name: "Jellyfin" });
+  ui.press(13);
+  assert.equal(elements["settings-heading"].textContent, "Jellyfin");
+  assert.equal(elements["store-install"].hidden, true);
+  assert.equal(ui.focusedElement(), elements["store-shortcut"]);
+  assert.equal(ui.focused(), "Add to Home");
+  assert.deepEqual(ui.labels(), ["Add apps"]);
+  ui.press(13);
+  assert.deepEqual(ui.labels(), ["Music", "Jellyfin"]);
+  assert.equal(ui.focused(), "Done");
+  assert.equal(elements["store-shortcut"].textContent, "Remove from Home");
+  assert.match(elements["settings-note"].textContent, /Jellyfin added/);
+  ui.press(10009);
+  assert.equal(ui.focusedElement(), storeOption(ui, "Jellyfin"));
+  ui.press(10009);
+  assert.equal(ui.focused(), "Get apps");
+  assert.equal(pickerOption(ui, "Jellyfin", exactId).attributes.get("aria-pressed"), "true");
+  assert.equal(pickerOption(ui, "Jellyfin", "copy.Jellyfin").attributes.get("aria-pressed"), "false");
+  ui.press(10009);
+  assert.deepEqual(ui.labels(), ["Music", "Jellyfin"]);
+  ui.press(39);
+  ui.press(13);
+  assert.deepEqual(platform.launches.map(launch => launch.id), [exactId]);
+  assert.deepEqual(load(tv(apps).tizen, storage).labels(), ["Music", "Jellyfin"]);
+});
+
+test("the store removes the legacy TizenTube shortcut without touching stock YouTube", () => {
+  const id = "xvvl3S1TT1.TizenTubeStandalone";
+  const platform = tv([{ id, name: "YouTube" }, { id: "stock.YouTube", name: "YouTube" }]);
+  const home = { apps: ["youtube", { id: "stock.YouTube", label: "YouTube" }], inputs: false };
+  const storage = new Map([[preferenceKey, JSON.stringify({ home })]]);
+  const ui = load(platform.tizen, storage);
+  const { elements } = ui;
+  assert.deepEqual(ui.labels(), ["TizenTube", "YouTube"]);
+  elements.settings.click();
+  elements["manage-apps"].click();
+  elements["get-apps"].click();
+  storeOption(ui, "TizenTube").click();
+  assert.equal(elements["store-shortcut"].textContent, "Remove from Home");
+  elements["store-shortcut"].click();
+  assert.deepEqual(ui.labels(), ["YouTube"]);
+  assert.equal(elements["store-shortcut"].textContent, "Add to Home");
+  ui.press(10009);
+  ui.press(10009);
+  assert.equal(pickerOption(ui, "TizenTube Standalone").attributes.get("aria-pressed"), "false");
+  assert.equal(pickerOption(ui, "YouTube").attributes.get("aria-pressed"), "true");
+  assert.deepEqual(platform.launches, []);
+});
+
+test("the install check ignores timed-out, superseded, and previous-session results", () => {
+  const platform = tv();
+  const requests = [];
+  platform.tizen.application.getAppsInfo = (success, fail) => requests.push({ success, fail });
+  const ui = load(platform.tizen, new Map());
+  const { elements } = ui;
+  const apps = [{ id: "AprZAARz4r.Jellyfin", name: "Jellyfin" }];
+  requests[0].success([]);
+  elements["get-apps"].click();
+  storeOption(ui, "Jellyfin").click();
+  elements["check-install"].click();
+  elements["check-install"].click();
+  assert.equal(requests.length, 2);
+  ui.timeout();
+  assert.match(elements["settings-note"].textContent, /couldn’t check/i);
+  requests[1].success(apps);
+  assert.equal(elements["store-shortcut"].hidden, true);
+  assert.equal(ui.focusedElement(), elements["check-install"]);
+
+  elements["check-install"].click();
+  ui.press(10009);
+  requests[2].success(apps);
+  storeOption(ui, "Jellyfin").click();
+  assert.equal(elements["store-shortcut"].hidden, true);
+  ui.press(10009);
+  storeOption(ui, "Twitch").click();
+  elements["check-install"].click();
+  requests[2].success(apps);
+  assert.match(elements["settings-note"].textContent, /checking for Twitch/i);
+  requests[3].fail();
+  assert.match(elements["settings-note"].textContent, /couldn’t check/i);
+  assert.equal(elements["store-shortcut"].hidden, true);
+
+  elements["check-install"].click();
+  ui.visibility(true);
+  ui.visibility(false);
+  requests[4].success([{ id: "flbtxFhd64.SmartTV", name: "Twitch" }]);
+  requests[5].success([]);
+  assert.equal(elements["settings-heading"].textContent, "Twitch");
+  assert.equal(ui.focusedElement(), elements["check-install"]);
+  assert.equal(elements["store-shortcut"].hidden, true);
+  assert.deepEqual(ui.labels(), ["Add apps"]);
+});
+
+function addTvStoreControls(platform) {
+  platform.tizen.ApplicationControlData = class {
+    constructor(key, value) { this.key = key; this.value = value; }
+  };
+  platform.tizen.ApplicationControl = class {
+    constructor(operation, uri, mime, category, data) { this.operation = operation; this.data = data; }
+  };
+  platform.tizen.application.launchAppControl = (control, id, success, fail) => {
+    platform.launches.push({ control, id, success, fail });
+  };
+}
+
+test("Get on TV opens the selected catalog page and checks the exact installation on return", () => {
+  const apps = [{ id: "A2STVStore.Store", name: "TV-Store" }, { id: "tv.music", name: "Music" }];
+  const platform = tv(apps);
+  addTvStoreControls(platform);
+  const ui = load(platform.tizen, new Map());
+  const { elements } = ui;
+  pickerOption(ui, "Music").click();
+  elements["get-apps"].click();
+  storeOption(ui, "Jellyfin").click();
+  assert.equal(ui.focused(), "Get on TV");
+  assert.equal(elements["store-tv-guide"].hidden, false);
+  assert.equal(elements["store-phone-guide"].hidden, true);
+  ui.press(13);
+  ui.press(13);
+  assert.equal(platform.launches.length, 1);
+  const launch = platform.launches[0];
+  assert.equal(launch.id, "A2STVStore.Store");
+  assert.equal(launch.control.operation, "http://tizen.org/appcontrol/operation/default");
+  assert.equal(launch.control.data[0].key, "app");
+  assert.equal(launch.control.data[0].value[0], "Jellyfin - AVPlay");
+  launch.success();
+  assert.equal(ui.focused(), "Check installation");
+  ui.visibility(true);
+  apps.push({ id: "different.app", name: "Jellyfin" });
+  ui.visibility(false);
+  assert.equal(ui.focused(), "Check installation");
+  assert.equal(elements["store-shortcut"].hidden, true);
+  ui.press(37);
+  assert.equal(ui.focused(), "Get on TV");
+  ui.press(13);
+  ui.visibility(true);
+  apps.push({ id: "AprZAARz4r.Jellyfin", name: "Jellyfin" });
+  ui.visibility(false);
+  platform.launches[1].fail();
+  assert.equal(elements["settings-heading"].textContent, "Jellyfin");
+  assert.equal(elements["get-on-tv"].hidden, true);
+  assert.equal(ui.focused(), "Add to Home");
+  ui.press(13);
+  ui.press(13);
+  assert.deepEqual(ui.labels(), ["Music", "Jellyfin"]);
+});
+
+test("a missing or disabled TV-Store and TVs without app controls keep the phone flow", () => {
+  for (const app of [
+    { id: "other.app", name: "TV-Store" },
+    { id: "A2STVStore.Store", name: "TV-Store", show: false },
+    { id: "A2STVStore.Store", name: "TV-Store", disabled: true },
+    { id: "A2STVStore.Store", name: "TV-Store" }
+  ]) {
+    const platform = tv([app]);
+    if (app.id !== "A2STVStore.Store" || app.show === false || app.disabled) addTvStoreControls(platform);
+    const ui = load(platform.tizen, new Map());
+    ui.elements["get-apps"].click();
+    storeOption(ui, "Twitch").click();
+    assert.equal(ui.elements["get-on-tv"].hidden, true);
+    assert.equal(ui.elements["store-phone-guide"].hidden, false);
+    assert.equal(ui.focused(), "Check installation");
+    assert.deepEqual(platform.launches, []);
+  }
+});
+
+test("YKTV requests TizenTube Standalone by ID when the catalog has multiple variants", () => {
+  const platform = tv([{ id: "A2STVStore.Store", name: "TV-Store" }]);
+  addTvStoreControls(platform);
+  const ui = load(platform.tizen, new Map());
+  ui.elements["get-apps"].click();
+  storeOption(ui, "TizenTube").click();
+  ui.press(13);
+  assert.equal(platform.launches[0].control.data[0].value[0], "xvvl3S1TT1.TizenTubeStandalone");
+  ui.press(38);
+  platform.launches[0].success();
+  assert.equal(ui.focusedElement(), ui.elements["settings-back"]);
+});
+
+test("an unsuccessful TV-Store handoff leaves the phone code and ignores late callbacks", () => {
+  const platform = tv([{ id: "A2STVStore.Store", name: "TV-Store" }]);
+  addTvStoreControls(platform);
+  const ui = load(platform.tizen, new Map());
+  const { elements } = ui;
+  elements["get-apps"].click();
+  storeOption(ui, "Twitch").click();
+  ui.press(13);
+  ui.timeout();
+  platform.launches[0].success();
+  assert.match(elements["settings-note"].textContent, /couldn’t open.*phone/);
+  assert.equal(elements["store-code"].src, "assets/store/twitch.png");
+  assert.equal(ui.focused(), "Check installation");
+  ui.press(37);
+  ui.press(13);
+  ui.press(10009);
+  storeOption(ui, "Jellyfin").click();
+  platform.launches[1].fail();
+  assert.equal(ui.focused(), "Get on TV");
+  assert.equal(elements["settings-heading"].textContent, "Jellyfin");
+});
+
+test("More options can refresh or open the exact installed community TV-Store", () => {
+  const apps = [{ id: "tv.music", name: "Music" }, { id: "other.store", name: "TV-Store" }];
+  const platform = tv(apps);
+  const ui = load(platform.tizen, new Map());
+  const { elements } = ui;
+  pickerOption(ui, "Music").click();
+  elements["get-apps"].click();
+  for (let i = 0; i < 4; i++) ui.press(40);
+  assert.equal(ui.focusedElement(), elements["store-more-button"]);
+  ui.press(13);
+  assert.equal(elements["settings-heading"].textContent, "More options");
+  ui.press(13);
+  assert.deepEqual(platform.launches, []);
+  assert.match(elements["settings-note"].textContent, /TV-Store is unavailable/);
+  apps.push({ id: "A2STVStore.Store", name: "TV-Store" });
+  ui.press(40);
+  ui.press(13);
+  assert.equal(elements["settings-heading"].textContent, "Choose your apps");
+  assert.equal(pickerOption(ui, "Music").attributes.get("aria-pressed"), "true");
+  elements["get-apps"].click();
+  elements["store-more-button"].click();
+  ui.press(13);
+  ui.press(13);
+  assert.deepEqual(platform.launches.map(launch => launch.id), ["A2STVStore.Store"]);
+  ui.press(10009);
+  platform.launches[0].fail();
+  assert.equal(ui.focusedElement(), elements["store-more-button"]);
+  assert.equal(elements["settings-heading"].textContent, "YKTV Store");
+
+  elements["store-more-button"].click();
+  ui.press(13);
+  ui.timeout();
+  assert.match(elements["settings-note"].textContent, /TV-Store couldn’t open/);
+  platform.launches[1].success();
+  assert.match(elements["settings-note"].textContent, /TV-Store couldn’t open/);
+  ui.visibility(true);
+  apps.push({ id: "tv.movies", name: "Movies" });
+  ui.visibility(false);
+  assert.equal(elements["settings-heading"].textContent, "More options");
+  ui.press(10009);
+  ui.press(10009);
+  assert.equal(pickerOption(ui, "Music").attributes.get("aria-pressed"), "true");
+  pickerOption(ui, "Movies").click();
+  elements["finish-apps"].click();
+  assert.deepEqual(ui.labels(), ["Music", "Movies"]);
+});
+
+test("the offline demo can simulate a store install without reading or launching device apps", () => {
+  for (const location of [{ protocol: "about:", href: "about:srcdoc" }, { protocol: "file:", search: "?demo" }]) {
+    const platform = tv();
+    const never = () => assert.fail("Preview accessed the device catalog");
+    platform.tizen.application.getAppsInfo = never;
+    const ui = load(platform.tizen, new Map(), "", location);
+    const { elements } = ui;
+    elements["get-apps"].click();
+    storeOption(ui, "Jellyfin").click();
+    assert.equal(ui.focused(), "Simulate install");
+    ui.press(13);
+    assert.match(elements["settings-note"].textContent, /installed in the preview/);
+    assert.equal(ui.focused(), "Add to Home");
+    ui.press(13);
+    ui.press(10009);
+    ui.press(10009);
+    assert.equal(pickerOption(ui, "Jellyfin").attributes.get("aria-pressed"), "true");
+    elements["finish-apps"].click();
+    assert.deepEqual(ui.labels(), ["Jellyfin"]);
+    ui.press(13);
+    assert.equal(ui.status(), "Preview selected Jellyfin.");
+    assert.deepEqual(platform.launches, []);
+    assert.equal(platform.listeners.size, 0);
+  }
+});
+
+test("Done returns to Home and the demo remembers the pinned app after a reload", () => {
+  const storage = new Map();
+  const ui = load(undefined, storage, "?demo");
+  ui.elements["get-apps"].click();
+  storeOption(ui, "Jellyfin").click();
+  ui.press(13);
+  ui.press(13);
+  assert.equal(ui.focused(), "Done");
+  ui.press(13);
+  assert.equal(ui.elements["settings-dialog"].open, false);
+  assert.deepEqual(ui.labels(), ["Jellyfin"]);
+
+  const resumed = load(undefined, storage, "?demo");
+  resumed.elements.settings.click();
+  resumed.elements["manage-apps"].click();
+  resumed.elements["get-apps"].click();
+  const jellyfin = storeOption(resumed, "Jellyfin");
+  assert.equal(jellyfin.children.at(-1).textContent, "On Home");
+  jellyfin.click();
+  assert.equal(resumed.focused(), "Done");
+});
+
+test("previous focus migrates the old Home, and an explicitly blank Home wins after migration", () => {
+  const platform = tv();
+  const storage = new Map([["yktv.focus", "browser"]]);
+  const migrated = load(platform.tizen, storage);
+  assert.equal(migrated.elements["settings-dialog"].open, false);
+  assert.deepEqual(migrated.labels(), favorites);
+  assert.equal(migrated.focused(), "Browser");
+  platform.snapshots[0]({ connected: [{ type: "HDMI", number: 1 }] });
+  assert.deepEqual(migrated.labels(), favorites.concat("HDMI 1"));
+
+  storage.set(preferenceKey, JSON.stringify({ ...defaults, name: "Ada", home: { apps: [], inputs: false } }));
+  const blank = load(platform.tizen, storage);
+  assert.equal(blank.elements["settings-dialog"].open, false);
+  assert.equal(blank.elements.greeting.textContent, "Good evening, Ada");
+  assert.deepEqual(blank.labels(), ["Add apps"]);
+});
 
 function selectHdmi1() {
   const platform = tv();
@@ -286,7 +887,7 @@ test("a late HDMI 1 display cannot dismiss a newer HDMI 2 session", () => {
 
 test("only an explicit desktop demo shows sample ports, and the TV keeps Home and Exit", () => {
   assert.deepEqual(load().labels(), favorites);
-  const ui = load(undefined, new Map(), "?demo");
+  const ui = load(undefined, legacyStorage(), "?demo");
   assert.deepEqual(ui.labels(), favorites.concat("HDMI 1", "HDMI 2"));
   assert.equal(ui.focused(), "YouTube");
   const [youtube, hulu] = ui.elements.menu.children;
@@ -309,7 +910,7 @@ test("only an explicit desktop demo shows sample ports, and the TV keeps Home an
   assert.equal(youtube.tabIndex, -1);
   ui.press("Enter");
   assert.equal(ui.status(), "Preview selected Hulu.");
-  assert.deepEqual(load({}, new Map(), "?demo").labels(), favorites);
+  assert.deepEqual(load({}, legacyStorage(), "?demo").labels(), favorites.concat("HDMI 1", "HDMI 2"));
 });
 
 test("the hosted and standalone demos never open apps or change sources", () => {
@@ -319,7 +920,7 @@ test("the hosted and standalone demos never open apps or change sources", () => 
     { protocol: "about:", href: "about:srcdoc" }
   ]) {
     const platform = tv([]);
-    const ui = load(platform.tizen, new Map(), "", location);
+    const ui = load(platform.tizen, legacyStorage(), "", location);
     assert.deepEqual(ui.labels(), favorites.concat("HDMI 1", "HDMI 2"));
     ui.press("Enter");
     assert.equal(ui.status(), "Preview selected YouTube.");
@@ -532,7 +1133,7 @@ test("stops timers and listeners while hidden and restores focus across source c
 });
 
 test("restores the selected input on a cold return without taking focus after user movement", () => {
-  const storage = new Map();
+  const storage = legacyStorage();
   const platform = tv();
   const input = { connected: [{ type: "HDMI", number: 3 }] };
   const ui = load(platform.tizen, storage);
@@ -761,7 +1362,7 @@ test("a delayed app list cannot replace the current list or launch without a new
 });
 
 test("home shows local time, date and accurate input counts across snapshots and hotplug", () => {
-  const preview = load(undefined, new Map(), "?demo");
+  const preview = load(undefined, legacyStorage(), "?demo");
   assert.equal(preview.elements["favorite-count"].textContent, "5 favorites");
   assert.equal(preview.elements["input-count"].textContent, "2 HDMI inputs");
   assert.equal(preview.elements.time.textContent, "8:19 PM");
@@ -874,7 +1475,7 @@ test("Arcade and Wildstyle browse across and Down, while Orbital and Palms brows
 });
 
 test("theme picker moves within a 2×2 grid and applies only on selection", () => {
-  const storage = new Map();
+  const storage = legacyStorage();
   const ui = load(undefined, storage, "?demo");
   const elements = ui.elements;
   for (let i = 0; i < 6; i++) ui.press(39);
@@ -900,7 +1501,7 @@ test("theme picker moves within a 2×2 grid and applies only on selection", () =
   assert.equal(ui.focused(), "Palms");
   assert.equal(elements["theme-palms"].attributes.get("aria-pressed"), "false");
   assert.equal(ui.root.dataset.theme, "arcade");
-  assert.equal(storage.has(preferenceKey), false);
+  assert.deepEqual(JSON.parse(storage.get(preferenceKey)), defaults);
   elements["settings-back"].click();
   assert.equal(ui.focusedElement(), elements.themes);
   elements.themes.click();
@@ -909,7 +1510,7 @@ test("theme picker moves within a 2×2 grid and applies only on selection", () =
   assert.equal(elements["settings-dialog"].open, false);
   assert.equal(ui.root.dataset.theme, "palms");
   assert.equal(ui.focused(), "HDMI 2");
-  assert.deepEqual(JSON.parse(storage.get(preferenceKey)), { ...defaults, theme: "palms" });
+  assert.deepEqual(JSON.parse(storage.get(preferenceKey)), { ...defaults, theme: "palms", home: legacyHome });
   assert.equal(load(undefined, storage).root.dataset.theme, "palms");
 
   ui.press(39);
@@ -924,7 +1525,7 @@ test("theme picker moves within a 2×2 grid and applies only on selection", () =
 });
 
 test("each confirmed theme survives resume, a full restart and other preference changes", () => {
-  const storage = new Map();
+  const storage = legacyStorage();
   const platform = tv();
   for (const name of ["orbital", "palms", "wildstyle", "arcade"]) {
     const ui = load(platform.tizen, storage);
@@ -969,11 +1570,12 @@ test("empty header sections stay hidden after a restart and return with their fi
 });
 
 test("settings slow the clock to hourly for date only and stop it for a static header", () => {
-  const storage = new Map();
+  const storage = legacyStorage();
   const { tizen } = tv();
   const ui = load(tizen, storage);
   const elements = ui.elements;
   ui.press(38);
+  ui.press(40);
   ui.press(40);
   assert.equal(ui.focusedElement(), elements["greeting-mode"]);
   ui.press(39);
@@ -997,7 +1599,7 @@ test("settings slow the clock to hourly for date only and stop it for a static h
   assert.equal(elements.summary.hidden, true);
   assert.equal(ui.timers.size, 0);
   assert.deepEqual(JSON.parse(storage.get(preferenceKey)), {
-    ...defaults, greeting: "welcome", clock: "off", date: false, summary: false
+    ...defaults, greeting: "welcome", clock: "off", date: false, summary: false, home: legacyHome
   });
   ui.press("Escape");
   assert.equal(ui.focused(), "YouTube");
@@ -1013,7 +1615,7 @@ test("settings slow the clock to hourly for date only and stop it for a static h
 });
 
 test("name editor supports native input, both Save shortcuts and cancellation", () => {
-  const storage = new Map();
+  const storage = legacyStorage();
   const ui = load(undefined, storage);
   const elements = ui.elements;
   elements.settings.focus();
@@ -1028,7 +1630,7 @@ test("name editor supports native input, both Save shortcuts and cancellation", 
   elements.owner.value = "discard";
   ui.press("Escape");
   assert.equal(ui.focusedElement(), elements["edit-name"]);
-  assert.equal(storage.has(preferenceKey), false);
+  assert.deepEqual(JSON.parse(storage.get(preferenceKey)), defaults);
   ui.press(13);
   assert.equal(elements.owner.value, "");
   elements.owner.value = "  123456789012345678901  ";
@@ -1055,9 +1657,13 @@ test("name editor supports native input, both Save shortcuts and cancellation", 
 test("denied storage preserves changes in memory and reports them until storage recovers", () => {
   const deny = () => { throw new Error("storage denied"); };
   const storage = { get: deny, set: deny };
-  const ui = load(undefined, storage);
+  const ui = load(tv([{ id: "LBUAQX1exg.Hulu", name: "Hulu" }]).tizen, storage);
   const elements = ui.elements;
   assert.equal(ui.root.dataset.theme, "arcade");
+  pickerOption(ui, "Hulu").click();
+  ui.press(10009);
+  assert.deepEqual(ui.labels(), ["Hulu"]);
+  assert.match(ui.status(), /could not be saved/);
   elements.settings.click();
   elements["greeting-mode"].click();
   assert.equal(elements.greeting.textContent, "Welcome back");
@@ -1077,7 +1683,10 @@ test("denied storage preserves changes in memory and reports them until storage 
   assert.equal(elements["settings-note"].textContent, "Use Up and Down to browse. Press OK to choose.");
   ui.press(10009);
   assert.equal(ui.status(), "");
-  assert.deepEqual(JSON.parse(recovered.get(preferenceKey)), { ...defaults, theme: "orbital", greeting: "welcome", date: false });
+  assert.deepEqual(JSON.parse(recovered.get(preferenceKey)), {
+    ...defaults, theme: "orbital", greeting: "welcome", date: false,
+    home: { apps: [{ id: "LBUAQX1exg.Hulu", label: "Hulu" }], inputs: false }
+  });
 });
 
 test("hotplug leaves dialog focus alone and hiding discards the name draft", () => {
@@ -1151,7 +1760,9 @@ test("the widget requests only app launch and TV window access and loads local r
   assert.match(policy, /default-src 'none'/);
   assert.doesNotMatch(policy, /https?:|\*|'unsafe-/);
   const css = fs.readFileSync(path.join(app, "styles.css"), "utf8");
-  assert.doesNotMatch(html + script + css, /https?:\/\//i);
+  assert.doesNotMatch(html + css, /https?:\/\//i);
+  const runtime = scripts.map(({ code }) => code).join("");
+  assert.deepEqual(runtime.match(/https?:\/\/[^"'\s]+/gi), ["http://tizen.org/appcontrol/operation/default"]);
   for (const [, url] of css.matchAll(/url\("([^"]+)"\)/g)) {
     assert.ok(fs.statSync(path.join(app, url)).isFile(), url);
   }

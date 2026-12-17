@@ -5,10 +5,18 @@
   const frame = document.querySelector("iframe");
   const choices = document.getElementById("choices");
   const expand = document.getElementById("expand");
+  let launcherFocus;
+
+  function focusLauncher() {
+    frame.focus();
+    if (launcherFocus?.isConnected) launcherFocus.focus({ preventScroll: true });
+  }
 
   function connect() {
     const page = frame.contentDocument;
     if (!page?.getElementById("menu")) return;
+    launcherFocus = page.activeElement;
+    page.addEventListener("focusin", event => { launcherFocus = event.target; });
     const root = page.documentElement;
     const sync = () => {
       for (const button of choices.children) {
@@ -29,12 +37,17 @@
         page.getElementById("owner").focus();
         return;
       }
+      if (dialog.open && (dialog.dataset.page === "apps" || dialog.dataset.page.startsWith("store"))) {
+        page.getElementById("theme-" + theme).click();
+        focusLauncher();
+        return;
+      }
       if (!dialog.open) page.getElementById("settings").click();
       if (dialog.dataset.page !== "themes") page.getElementById("themes").click();
       page.getElementById("theme-" + theme).click();
-      frame.focus();
+      focusLauncher();
     };
-    frame.focus();
+    focusLauncher();
   }
 
   if (document.fullscreenEnabled) {
@@ -43,7 +56,7 @@
       try {
         await screen.requestFullscreen();
       } finally {
-        frame.focus();
+        focusLauncher();
       }
     };
   }

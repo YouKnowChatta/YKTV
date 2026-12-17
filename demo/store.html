@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YKTV Store</title>
+  <link rel="icon" href="../app/assets/icon.png">
+  <style>
+    @font-face { font-family: Pixel; src: url("../app/assets/arcade.woff2") format("woff2"); }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #100d21; color: #fffcf6; font: 16px/1.45 system-ui, sans-serif; color-scheme: dark; }
+    main { margin: auto; width: min(1160px, 92%); padding: 30px 0; }
+    header, .app, .options, footer { display: flex; gap: 16px; align-items: center; }
+    header { border-bottom: 1px solid #514673; padding-bottom: 24px; }
+    h1 { color: #ffec78; font: normal clamp(24px, 4vw, 36px)/1 Pixel, monospace; margin: 0; text-shadow: 3px 3px #8c2862; }
+    header a { margin-left: auto; font-weight: 650; }
+    a { color: #ffed88; text-underline-offset: 3px; }
+    h2 { margin: 30px 0 5px; font-size: clamp(24px, 3vw, 31px); letter-spacing: -.025em; }
+    p, li, small, footer { color: #cdc6e8; }
+    p { margin: 0 0 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr)); gap: 12px; }
+    .app { min-height: 108px; padding: 16px; border-radius: 12px; background: #221d3c; text-decoration: none; color: inherit; border: 1px solid #3a3158; }
+    .app:hover, .app:focus-visible { background: #373061; border-color: #ffec78; }
+    .app img { object-fit: contain; border-radius: 12px; }
+    .app strong { font-size: 18px; }
+    .app small { display: block; font-size: 14px; line-height: 1.35; margin-top: 3px; }
+    .get { margin-left: auto; color: #ffec78; font-size: 15px; font-weight: bold; white-space: nowrap; }
+    .options { margin: 22px 0 30px; align-items: flex-start; }
+    details { flex: 1; border: 1px solid #514673; border-radius: 10px; }
+    summary { cursor: pointer; padding: 16px; font-weight: 650; }
+    ol { margin: 0 20px 18px; padding-left: 20px; }
+    li + li { margin-top: 8px; }
+    footer { flex-wrap: wrap; border-top: 1px solid #514673; padding: 16px 0; font-size: 13px; justify-content: space-between; }
+    :focus-visible { outline: 3px solid #ffec78; outline-offset: 3px; }
+    @media (max-width: 760px) {
+      main { padding: 18px 0; }
+      header { gap: 10px; flex-wrap: wrap; padding-bottom: 16px; }
+      header img { width: 32px; height: 32px; }
+      header a { margin-left: 0; font-size: 14px; }
+      .options { display: grid; gap: 10px; }
+      .app { gap: 12px; padding: 14px; min-height: 92px; }
+      .app img { width: 44px; height: 44px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="../app/assets/icon.png" alt="" width="46" height="46">
+      <h1>YKTV Store</h1>
+      <a href="https://apps2samsung.com/" target="_blank" rel="noopener noreferrer">Download Apps2Samsung ↗</a>
+    </header>
+    <h2>Choose a community app</h2>
+    <p>Get opens the app in Apps2Samsung. Pick your TV and confirm the install. Then check for it in YKTV.</p>
+    <div class="options">
+      <details>
+        <summary>Set up your TV</summary>
+        <ol>
+          <li>Connect your phone or computer and TV to the same network.</li>
+          <li>Set up <a href="https://apps2samsung.com/" target="_blank" rel="noopener noreferrer">Apps2Samsung</a> and follow its Developer Mode and signing instructions.</li>
+          <li>Choose an app here. If you just installed Apps2Samsung, choose the app again.</li>
+          <li>For remote installs, <a href="{{tv_store}}" target="_blank" rel="noopener noreferrer">get TV-Store</a> and follow its <a href="https://github.com/Apps2Samsung/TV-Store#setting-it-up" target="_blank" rel="noopener noreferrer">one-time setup</a>. This lets the TV sign apps.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Install your own file from USB</summary>
+        <ol>
+          <li>Plug the drive into your computer. Use a trusted Tizen web app (.wgt) or native app (.tpk).</li>
+          <li>In Apps2Samsung, choose your TV and select <strong>Custom WGT / TPK</strong>. Pick the file on the drive and confirm.</li>
+          <li>Return to YKTV, refresh the installed apps and select your new app for Home.</li>
+        </ol>
+      </details>
+    </div>
+    <section class="grid" aria-label="Community apps">
+      {{cards}}
+    </section>
+    <h2>Already on your TV?</h2>
+    <p>Keep your streaming apps during cleanup. Open <strong>Settings → Manage apps</strong> in YKTV and choose which ones appear on Home. Removing a shortcut keeps the app installed.</p>
+    <footer>
+      <span>App catalog by <a href="https://github.com/Apps2Samsung/tizen-community-packages">Apps2Samsung community packages</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Selection and labels adapted by YKTV.</span>
+      <span>© 2026 YouKnowChatta · <a href="https://github.com/YouKnowChatta/YKTV">YKTV</a></span>
+    </footer>
+  </main>
+</body>
+</html>

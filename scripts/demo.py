@@ -4,14 +4,11 @@ from html import escape
 from pathlib import Path
 from re import sub
 
+from store import build_store, catalog, data_url, offers
+
 
 root = Path(__file__).resolve().parents[1]
 app = root / "app"
-mime = {".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
-
-
-def data_url(path):
-    return f"data:{mime[path.suffix]};base64,{b64encode(path.read_bytes()).decode('ascii')}"
 
 
 def stylesheet(path):
@@ -38,7 +35,14 @@ def inline(html, css, js):
     page = replace_once(html.read_text(), f'<link rel="stylesheet" href="{css}">', f"<style>{styles}</style>")
     page = replace_once(page, f'<script defer src="{js}"></script>', "")
     if folder == app:
+        page = replace_once(page, '<script defer src="catalog.js"></script>', "")
+        embedded = catalog
+        for offer in offers:
+            for key in ("code", "icon"):
+                embedded = replace_once(embedded, offer[key], data_url(app / offer[key]))
+        code = embedded + code
         page = replace_once(page, 'href="assets/icon.png"', f'href="{data_url(app / "assets/icon.png")}"')
+        page = sub(r'src="(assets/[^"]+\.png)"', lambda match: f'src="{data_url(app / match[1])}"', page)
         page = replace_once(page, "script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'",
                             f"script-src {digest(code)}; style-src {digest(styles)}; font-src data:; img-src data:")
     return replace_once(page, "</body>", f"<script>{code}</script></body>")
@@ -55,3 +59,4 @@ output = root / "dist" / "YKTV-V2-demo.html"
 output.parent.mkdir(exist_ok=True)
 output.write_text(viewer)
 print(output)
+build_store()
