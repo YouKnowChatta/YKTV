@@ -327,6 +327,30 @@ test("HDMI stays opt-in for new Home settings and follows port order when enable
   assert.equal(ui.elements["input-count"].hidden, true);
 });
 
+test("returning from Store keeps unchanged rows and refreshes renamed apps", () => {
+  const apps = [{ id: "tv.radio", name: "Radio" }];
+  const platform = tv(apps);
+  const ui = load(platform.tizen, new Map());
+  const radio = pickerOption(ui, "Radio");
+  ui.elements["get-apps"].click();
+  ui.press("Escape");
+  assert.equal(ui.focusedElement(), ui.elements["get-apps"]);
+  assert.equal(pickerOption(ui, "Radio"), radio);
+  ui.press("ArrowDown");
+  assert.equal(ui.focusedElement(), radio);
+  ui.press("Enter");
+  assert.equal(radio.attributes.get("aria-pressed"), "true");
+
+  apps[0].name = "Local Radio";
+  ui.elements["get-apps"].click();
+  ui.elements["store-more-button"].click();
+  ui.elements["refresh-apps"].click();
+  const renamed = pickerOption(ui, "Local Radio");
+  assert.equal(renamed.attributes.get("aria-pressed"), "true");
+  ui.elements["finish-apps"].click();
+  assert.deepEqual(ui.labels(), ["Local Radio"]);
+});
+
 test("a delayed catalog keeps the picker usable and ignores callbacks from before resume or retry", () => {
   const platform = tv();
   const requests = [];
@@ -1262,6 +1286,31 @@ test("hotplug preserves existing buttons and scrolls the selected input into vie
   assert.deepEqual(ui.labels(), favorites.concat("HDMI 1", "HDMI 4"));
   assert.equal(ui.focusedElement(), button4);
   assert.equal(button4.attributes.get("aria-current"), "true");
+});
+
+test("changing ports leaves a focused favorite in place and follows a renamed app", () => {
+  const platform = tv();
+  let publishApps;
+  platform.tizen.application.getAppsInfo = done => { publishApps = done; };
+  const apps = Array.from({ length: 12 }, (_, i) => ({ id: "tv." + i, label: "Channel " + i }));
+  const home = { apps, inputs: true };
+  const ui = load(platform.tizen, new Map([[preferenceKey, JSON.stringify({ home })]]));
+  const notify = [...platform.listeners.values()][0];
+  const consoleInput = { type: "HDMI", number: 1 };
+  for (let i = 0; i < 9; i++) ui.press("ArrowRight");
+  const favorite = ui.focusedElement();
+  const scroll = favorite.scroll;
+  notify({ connected: [consoleInput] });
+  assert.equal(ui.focusedElement(), favorite);
+  assert.equal(favorite.scroll, scroll);
+  assert.equal(ui.labels().at(-1), "HDMI 1");
+
+  publishApps([{ id: "tv.9", name: "Sports" }]);
+  notify({ connected: [] });
+  assert.equal(ui.focused(), "Sports");
+  assert.equal(ui.labels().length, apps.length);
+  ui.press("Enter");
+  assert.equal(platform.launches[0].id, "tv.9");
 });
 
 test("an identical HDMI notification keeps the menu and uses the newest native source", () => {

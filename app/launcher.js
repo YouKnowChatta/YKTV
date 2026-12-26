@@ -440,6 +440,12 @@
   function renderPicker() {
     if (!picker) return;
     const catalog = visible.catalog;
+    if (catalog && picker.renderedCatalog === catalog && picker.renderedApps === picker.home.apps) {
+      renderPickerStatus();
+      return;
+    }
+    picker.renderedCatalog = catalog;
+    picker.renderedApps = picker.home.apps;
     const refs = [...picker.home.apps];
     const covered = new Set(refs.map(shortcutId));
     for (const [id, row] of appsById) {
@@ -945,8 +951,9 @@
     return button;
   }
 
-  function updateMenuButtons(nextRows) {
-    const keys = new Set(nextRows.map(row => row.key));
+  function updateMenuButtons(nextRows, start) {
+    const keys = new Set();
+    for (let i = start; i < nextRows.length; i++) keys.add(nextRows[i].key);
     const disconnected = pending && pending.key.startsWith("hdmi-") && !keys.has(pending.key);
     const lostVideo = hdmiKey && !keys.has(hdmiKey);
     const reportDisconnect = lostVideo || (disconnected && pending.waiting);
@@ -954,14 +961,14 @@
     if (disconnected) clearPending();
 
     const buttons = new Map();
-    for (let i = menu.children.length - 1; i >= 0; i--) {
+    for (let i = menu.children.length - 1; i >= start; i--) {
       const button = menu.children[i];
       const row = rows[i];
       if (keys.has(row.key)) buttons.set(row.key, { row, button });
       else menu.removeChild(button);
     }
 
-    for (let i = 0; i < nextRows.length; i++) {
+    for (let i = start; i < nextRows.length; i++) {
       const row = nextRows[i];
       const previous = buttons.get(row.key);
       const button = previous?.button || createMenuButton(row);
@@ -976,16 +983,19 @@
     return reportDisconnect;
   }
 
-  function drawHome(preferredKey = selectedKey) {
+  function drawHome({ inputsOnly = false } = {}) {
     const configuration = preferences.home || emptyHome;
-    const nextRows = appRows(configuration.apps);
+    if (inputsOnly && !configuration.inputs) return;
+    const preferredKey = inputsOnly && restoreInput ? restoreInput : selectedKey;
+    const start = inputsOnly ? configuration.apps.length : 0;
+    const nextRows = inputsOnly ? rows.slice(0, start) : appRows(configuration.apps);
     if (configuration.inputs && sources) nextRows.push(...sources);
     showText(favoriteCount, configuration.apps.length + (configuration.apps.length === 1 ? " favorite" : " favorites"));
     setInputCount(configuration.inputs && visible.sourcesReady ? sources?.length ?? null : null);
     if (!nextRows.length) nextRows.push(addApps);
 
     let changed = rows.length !== nextRows.length;
-    for (let i = 0; !changed && i < nextRows.length; i++) {
+    for (let i = start; !changed && i < nextRows.length; i++) {
       const previous = rows[i];
       const next = nextRows[i];
       changed = next.key !== previous.key || next.label !== previous.label || next.detail !== previous.detail;
@@ -1000,13 +1010,16 @@
       else delete menu.dataset.sparse;
     }
     const previousIndex = selectedIndex;
-    const reportDisconnect = changed && updateMenuButtons(nextRows);
+    const reportDisconnect = changed && updateMenuButtons(nextRows, start);
     rows = nextRows;
 
     const index = rows[previousIndex]?.key === preferredKey
       ? previousIndex
       : rows.findIndex(row => row.key === preferredKey);
-    select(index < 0 ? Math.min(previousIndex, rows.length - 1) : index);
+    const stillFocused = index === previousIndex && menu.children[index] === document.activeElement;
+    if (!stillFocused || (rows[index].detail || "") !== detailText) {
+      select(index < 0 ? Math.min(previousIndex, rows.length - 1) : index);
+    }
     if (reportDisconnect) setStatus("HDMI input disconnected.");
   }
 
@@ -1256,7 +1269,7 @@
       const connected = info?.connected;
       sources = Array.isArray(connected) ? hdmiRows(connected) : null;
       if (statusText === checkingInputs || (sources && statusText === inputFallback)) setStatus("");
-      drawHome(restoreInput || selectedKey);
+      drawHome({ inputsOnly: true });
       renderPickerStatus();
       profile?.end("inputs", sources !== null);
       restoreInput = "";
