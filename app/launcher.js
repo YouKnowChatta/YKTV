@@ -412,23 +412,19 @@
     return count + (count === 1 ? " app" : " apps");
   }
 
-  function renderPickerSelection() {
-    const chosen = new Set(picker.home.apps.map(refKey));
-    for (const button of appList.children) {
-      button.setAttribute("aria-pressed", String(chosen.has(button.dataset.key)));
-    }
-    pickerInputs.setAttribute("aria-pressed", String(picker.home.inputs));
+  function renderPickerSummary() {
+    const count = picker.home.apps.length;
     const total = appList.children.length;
-    pickerCount.textContent = total ? chosen.size + " of " + total + " selected" : "0 apps selected";
-    finishApps.textContent = picker.setup && !chosen.size && !picker.home.inputs ? "Skip" : "Done";
+    showText(pickerCount, total ? count + " of " + total + " selected" : "0 apps selected");
+    const label = picker.setup && !count && !picker.home.inputs ? "Skip" : "Done";
+    if (finishApps.textContent !== label) finishApps.textContent = label;
   }
 
   function focusPicker(button) {
+    if (button.parentNode === appList) picker.row = button;
+    if (document.activeElement === button) return;
     button.focus({ preventScroll: true });
-    if (button.dataset.key) {
-      picker.focusKey = button.dataset.key;
-      button.scrollIntoView({ block: "nearest" });
-    }
+    if (button.parentNode === appList) button.scrollIntoView({ block: "nearest" });
   }
 
   function setButtonIcon(button, row) {
@@ -437,7 +433,7 @@
     if (row.brand === "app") button.dataset.initial = Array.from(row.label)[0].toUpperCase();
   }
 
-  function renderPicker() {
+  function renderPicker(preferredKey) {
     if (!picker) return;
     const catalog = visible.catalog;
     if (catalog && picker.renderedCatalog === catalog && picker.renderedApps === picker.home.apps) {
@@ -464,7 +460,9 @@
     }
     const byName = (a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id);
     refs.push(...familiar.sort(byName), ...extra.sort(byName));
-    const focusedKey = document.activeElement?.dataset.key;
+    const focused = document.activeElement?.parentNode === appList;
+    const key = preferredKey || (focused ? document.activeElement : picker.row)?.dataset.key;
+    picker.row = null;
     while (appList.children.length) appList.removeChild(appList.children[0]);
     for (const [index, row] of appRows(refs).entries()) {
       const ref = refs[index];
@@ -472,31 +470,36 @@
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.key = row.key;
+      if (row.key === key) picker.row = button;
+      button.setAttribute("aria-pressed", String(index < picker.home.apps.length));
       setButtonIcon(button, row);
       const name = document.createElement("span");
       name.textContent = row.brand === "youtube" ? "TizenTube Standalone" : row.label;
       button.insertBefore(name, null);
-      const note = document.createElement("small");
-      if (row.brand === "youtube") note.textContent = "YouTube · SponsorBlock";
-      else if (row.exactId && row.detail) note.textContent = row.detail;
-      if (missing) note.textContent = (note.textContent ? note.textContent + " · " : "") + "Not found on TV";
-      if (note.textContent) button.insertBefore(note, null);
-      button.setAttribute("aria-label", name.textContent + (note.textContent ? ", " + note.textContent : ""));
+      let detail = row.brand === "youtube" ? "YouTube · SponsorBlock" : row.detail || "";
+      if (missing) detail += (detail ? " · " : "") + "Not found on TV";
+      if (detail) {
+        const note = document.createElement("small");
+        note.textContent = detail;
+        button.insertBefore(note, null);
+      }
+      button.setAttribute("aria-label", name.textContent + (detail ? ", " + detail : ""));
       button.addEventListener("click", () => {
-        const apps = picker.home.apps;
-        picker.home = {
-          ...picker.home,
-          apps: apps.some(app => refKey(app) === row.key) ? apps.filter(app => refKey(app) !== row.key) : [...apps, ref]
-        };
+        const apps = picker.home.apps.slice();
+        const selected = apps.findIndex(app => refKey(app) === row.key);
+        if (selected < 0) apps.push(ref);
+        else apps.splice(selected, 1);
+        picker.home = { ...picker.home, apps };
+        button.setAttribute("aria-pressed", String(selected < 0));
         focusPicker(button);
-        renderPickerSelection();
+        renderPickerSummary();
       });
       appList.insertBefore(button, null);
     }
-    renderPickerSelection();
-    if (focusedKey) {
-      focusPicker(Array.from(appList.children).find(button => button.dataset.key === focusedKey) || appList.children[0] || getApps);
-    }
+    picker.row ||= appList.children[0];
+    pickerInputs.setAttribute("aria-pressed", String(picker.home.inputs));
+    renderPickerSummary();
+    if (focused) focusPicker(picker.row || getApps);
     renderPickerStatus();
   }
 
@@ -769,9 +772,8 @@
       ...picker.home, apps: pinned ? picker.home.apps.filter(ref => shortcutId(ref) !== app.id) :
         [...picker.home.apps, { id: app.id, label: app.label }]
     };
-    picker.focusKey = "app:" + app.id;
     saveHome();
-    renderPicker();
+    renderPicker("app:" + app.id);
     renderStoreApp(true);
     setSettingsNote(pinned ? "Shortcut removed. The TV app is unchanged." : app.label + " added to Home. Press Back to browse more apps.");
   });
@@ -805,7 +807,7 @@
     window.clearTimeout(picker.timeout);
     showSettingsPage("apps", finishApps);
     renderPicker();
-    focusPicker(focus || Array.from(appList.children).find(button => button.dataset.key === picker.focusKey) || appList.children[0] || getApps);
+    focusPicker(focus || picker.row || getApps);
     if (device && visible.catalog === undefined) {
       picker.timeout = window.setTimeout(() => {
         visible.appListTimedOut = true;
@@ -831,9 +833,9 @@
   }
 
   function moveInPicker(active, key) {
-    const buttons = Array.from(appList.children);
-    const current = buttons.indexOf(active);
-    const last = buttons.find(button => button.dataset.key === picker.focusKey) || buttons[0] || getApps;
+    const inList = active?.parentNode === appList;
+    if (inList) picker.row = active;
+    const last = picker.row || getApps;
     if (active === getApps) {
       if (key === "ArrowDown") focusPicker(last);
       else if (key === "ArrowRight") focusPicker(pickerInputs);
@@ -844,11 +846,10 @@
     } else if (key === "ArrowLeft") {
       if (active === finishApps) focusPicker(last);
       else focusPicker(getApps);
-    } else if (current >= 0) {
-      const next = key === "ArrowUp" ? buttons[current - 1] || pickerInputs : buttons[current + 1] || active;
-      focusPicker(next);
+    } else if (inList) {
+      focusPicker(key === "ArrowUp" ? active.previousElementSibling || pickerInputs : active.nextElementSibling || active);
     } else if (active === pickerInputs) {
-      focusPicker(key === "ArrowUp" ? finishApps : buttons[0] || finishApps);
+      focusPicker(key === "ArrowUp" ? finishApps : appList.children[0] || finishApps);
     } else {
       focusPicker(last);
     }
@@ -1394,7 +1395,8 @@
   finishApps.addEventListener("click", () => finishPicker(false));
   pickerInputs.addEventListener("click", () => {
     picker.home = { ...picker.home, inputs: !picker.home.inputs };
-    renderPickerSelection();
+    pickerInputs.setAttribute("aria-pressed", String(picker.home.inputs));
+    renderPickerSummary();
   });
   settingsDialog.addEventListener("cancel", event => {
     event.preventDefault();

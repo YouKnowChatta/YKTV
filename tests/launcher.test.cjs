@@ -38,6 +38,14 @@ function load(tizen, storage = legacyStorage(), search = "", location = {}) {
     hidden = false;
     value = "";
 
+    get previousElementSibling() {
+      const list = this.parentNode.children;
+      return list[list.indexOf(this) - 1];
+    }
+    get nextElementSibling() {
+      const list = this.parentNode.children;
+      return list[list.indexOf(this) + 1];
+    }
     focus() { document.activeElement = this; }
     scrollIntoView(options) { this.scroll = options; }
     click() { this.dispatchEvent(new Event("click")); }
@@ -49,11 +57,13 @@ function load(tizen, storage = legacyStorage(), search = "", location = {}) {
       const index = reference === null ? this.children.length : this.children.indexOf(reference);
       assert.ok(index >= 0);
       this.children.splice(index, 0, child);
+      child.parentNode = this;
     }
     removeChild(child) {
       const index = this.children.indexOf(child);
       assert.ok(index >= 0);
       this.children.splice(index, 1);
+      child.parentNode = null;
       if (document.activeElement === child) document.activeElement = undefined;
     }
     querySelector() { return this.children.find(child => child.attributes.get("aria-current") === "true"); }
@@ -267,6 +277,39 @@ test("onboarding and Manage apps share a remote flow that saves additions in sel
   restarted.press(13);
   restarted.press(13);
   assert.equal(platform.launches.at(-1).id, "other.music");
+});
+
+test("remote toggles keep focus and update only the changed control in a long list", () => {
+  const apps = Array.from({ length: 125 }, (_, i) => ({ id: "tv." + i, name: "Channel " + i }));
+  const ui = load(tv(apps).tizen, new Map());
+  const list = ui.elements["app-list"].children;
+  const inputs = ui.elements["picker-inputs"];
+  const writes = [];
+  for (const button of [...list, inputs]) {
+    const set = button.setAttribute.bind(button);
+    button.setAttribute = (name, value) => {
+      if (name === "aria-pressed") writes.push([button.dataset.key, value]);
+      set(name, value);
+    };
+  }
+  for (let i = 0; i < apps.length; i++) ui.press(40);
+  const last = list.at(-1);
+  assert.equal(ui.focusedElement(), last);
+  const scroll = last.scroll;
+  ui.press(13);
+  assert.equal(ui.elements["picker-count"].textContent, "1 of 125 selected");
+  assert.equal(last.scroll, scroll);
+  ui.press(39);
+  assert.equal(ui.focused(), "Done");
+  ui.press(37);
+  assert.equal(ui.focusedElement(), last);
+  ui.press(13);
+  assert.equal(ui.elements["finish-apps"].textContent, "Skip");
+  ui.press(38);
+  assert.equal(ui.focusedElement(), list.at(-2));
+  inputs.click();
+  assert.equal(ui.elements["finish-apps"].textContent, "Done");
+  assert.deepEqual(writes, [[last.dataset.key, "true"], [last.dataset.key, "false"], [undefined, "true"]]);
 });
 
 test("a fresh Home puts familiar installed apps above utilities without selecting them", () => {
