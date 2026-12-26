@@ -2,7 +2,7 @@
 
 Choose what appears on Home on a Samsung TV running Tizen 9.0. Add your favorite apps, browse community apps in YKTV Store, and switch to connected consoles. Home works offline.
 
-**[Download YKTV V2.2](https://github.com/YouKnowChatta/YKTV/releases/tag/V2.2)** · [Try the demo](https://youknowchatta.github.io/YKTV/) · [Installation guide](INSTALL.md) · [Watch the walkthrough](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2/YKTV-V2.2-walkthrough.mp4) · [Screenshots](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2/YKTV-V2.2-screenshots.zip)
+**[Download YKTV V2.2.1](https://github.com/YouKnowChatta/YKTV/releases/tag/V2.2.1)** · [Try the demo](https://youknowchatta.github.io/YKTV/) · [Installation guide](INSTALL.md) · [Watch the walkthrough](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2/YKTV-V2.2-walkthrough.mp4) · [Screenshots](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2/YKTV-V2.2-screenshots.zip)
 
 [YKTV Setup](setup/README.md) runs on Windows, macOS, and Linux. Choose **1** for YKTV and TV-Store together, or **2** for YKTV alone. Option 1 lets the TV sign future apps. Follow the final screen to finish the one-time Developer Mode change.
 
@@ -29,7 +29,7 @@ If you chose **YKTV + TV-Store** in [YKTV Setup](setup/README.md), follow the fi
 ### Install with a phone or computer
 
 1. Set up [Apps2Samsung](https://apps2samsung.com/) on a phone or computer on the same network as the TV. Follow its Developer Mode and signing instructions. If your TV needs the Apps panel to enable Developer Mode, set it up before cleanup.
-2. Open **Get apps** in setup or **Settings → Manage apps**. Choose an app in YKTV Store. Scan its code with your phone, or choose **Get** on the same app in the [downloadable YKTV Store page](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2/YKTV-Store.html) on your computer.
+2. Open **Get apps** in setup or **Settings → Manage apps**. Choose an app in YKTV Store. Scan its code with your phone, or choose **Get** on the same app in the [downloadable YKTV Store page](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2.1/YKTV-Store.html) on your computer.
 3. Check the app and target TV in Apps2Samsung. Confirm the install. If you just downloaded Apps2Samsung, open the link again.
 4. Return to YKTV and choose **Check installation**. When the TV finds the app, press **Add to Home**, then **Done**. Press **Back** instead of Done to browse more apps.
 
@@ -47,7 +47,7 @@ In Apps2Samsung, choose your TV and **Custom WGT / TPK**. Choose a trusted Tizen
 
 Uncheck an app in YKTV to remove only its shortcut. To uninstall a removable app, use the installed-app controls in [Apps2Samsung](https://apps2samsung.com/). Check that you can get the app again before deleting it. [Samsung protects preinstalled apps](https://developer.samsung.com/smarttv/develop/faq/application-installation.html).
 
-The [offline TV demo](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2/YKTV-V2.2-demo.html) simulates installs, app launches and two HDMI ports. Use the arrow keys, Enter and Esc, or click. Scanning a code in the demo or choosing **Get** on the separate Store page opens a real installer link. Opening the page alone installs nothing.
+The [offline TV demo](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2.1/YKTV-V2.2.1-demo.html) simulates installs, app launches and two HDMI ports. Use the arrow keys, Enter and Esc, or click. Scanning a code in the demo or choosing **Get** on the separate Store page opens a real installer link. Opening the page alone installs nothing.
 
 ## Make it yours
 
@@ -84,8 +84,8 @@ For a manual installation, choose a widget below. Both require signing. Installi
 
 | Build | Application ID | Purpose |
 | --- | --- | --- |
-| [YKTV V2.2](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2/YKTV-V2.2-unsigned.wgt) | `YKTVLaunch.YKTV` | Everyday launcher. Updates V1 and V2 with the same author certificate. |
-| [YKTV Profile](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2/YKTV-V2.2-profile-unsigned.wgt) | `YKTVProf02.Profile` | Optional diagnostics with separate preferences. |
+| [YKTV V2.2.1](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2.1/YKTV-V2.2.1-unsigned.wgt) | `YKTVLaunch.YKTV` | Everyday launcher. Use your original author certificate to update in place. |
+| [YKTV Profile](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2.1/YKTV-V2.2.1-profile-unsigned.wgt) | `YKTVProf02.Profile` | Optional diagnostics with separate preferences. |
 
 Follow the [Samsung TV setup and signing guide](INSTALL.md#standard-developer-installation). Include your TV's device ID in the certificate profile. Sign the extracted widget, install it, and open **YKTV** from **Apps**. Keep the author certificate for updates.
 

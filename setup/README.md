@@ -1,6 +1,6 @@
 # Install YKTV and TV-Store together
 
-Download [YKTV Setup for Windows, macOS, or Linux](https://github.com/YouKnowChatta/YKTV/releases/tag/V2.2) on a computer connected to the same home network as your Samsung TV. The TV needs Tizen 9 or later. If you already have YKTV, use this installer to add TV-Store.
+Download [YKTV Setup for Windows, macOS, or Linux](https://github.com/YouKnowChatta/YKTV/releases/tag/V2.2.1) on a computer connected to the same home network as your Samsung TV. The TV needs Tizen 9 or later. If you already have YKTV, use this installer to add TV-Store.
 
 1. Turn on the TV. Find its **IP address** under Network Status. An Internet Protocol address identifies a device on your network.
 2. Unzip the download for your computer. On Windows, open **YKTV-Setup.exe**. On macOS, open **YKTV-Setup.command**. On Linux, open a terminal in the extracted folder and run `./YKTV-Setup`.
