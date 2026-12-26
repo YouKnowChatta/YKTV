@@ -1,10 +1,10 @@
-# Install YKTV V2.2.1 on a Samsung TV
+# Install YKTV V2.2.2 on a Samsung TV
 
-YKTV targets Samsung TVs running Tizen 9.0. To try the layout on a computer, open the [offline demo](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2.1/YKTV-V2.2.1-demo.html) in a browser. It uses simulated apps and inputs.
+YKTV targets Samsung TVs running Tizen 9.0. To try the layout on a computer, open the [offline demo](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2.2/YKTV-V2.2.2-demo.html) in a browser. It uses simulated apps and inputs.
 
 ## Set up YKTV on a computer
 
-1. Download [YKTV Setup for your computer](https://github.com/YouKnowChatta/YKTV/releases/tag/V2.2.1) and unzip it.
+1. Download [YKTV Setup for your computer](https://github.com/YouKnowChatta/YKTV/releases/tag/V2.2.2) and unzip it.
 2. Follow the [setup guide](setup/README.md) to connect to your TV. Choose **1** to install YKTV and allow TV-Store to sign apps on this TV. Choose **2** for YKTV alone.
 3. Follow the final prompt. To install apps with the remote, you may need to set **Host PC IP** to the TV's own address and restart the TV.
 4. Open YKTV and [choose your apps](#first-launch-checks).
@@ -17,10 +17,10 @@ Both widgets require a Samsung TV signature. Installing either widget leaves the
 
 | Download | Application ID | Use |
 | --- | --- | --- |
-| [YKTV V2.2.1](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2.1/YKTV-V2.2.1-unsigned.wgt) | `YKTVLaunch.YKTV` | Everyday launcher. Choose this for a first install or an update. |
-| [YKTV Profile](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2.1/YKTV-V2.2.1-profile-unsigned.wgt) | `YKTVProf02.Profile` | Optional diagnostic app with separate storage. Press **Back** on its dashboard to see timings. |
+| [YKTV V2.2.2](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2.2/YKTV-V2.2.2-unsigned.wgt) | `YKTVLaunch.YKTV` | Everyday launcher. Choose this for a first install or an update. |
+| [YKTV Profile](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2.2/YKTV-V2.2.2-profile-unsigned.wgt) | `YKTVProf02.Profile` | Optional diagnostic app with separate storage. Press **Back** on its dashboard to see timings. |
 
-**Updating an earlier version?** Use the same author certificate that signed your installed copy. V2.2.1 uses the same application ID and preference keys. Update in place to retain settings. Uninstalling first can erase them.
+**Updating an earlier version?** Use the same author certificate that signed your installed copy. V2.2.2 uses the same application ID and preference keys. Update in place to retain settings. Uninstalling first can erase them.
 
 ## Standard developer installation
 
@@ -34,17 +34,17 @@ Both widgets require a Samsung TV signature. Installing either widget leaves the
 
 ### Verify and sign the download
 
-1. Download the [everyday widget](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2.1/YKTV-V2.2.1-unsigned.wgt) and [SHA256SUMS.txt](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2.1/SHA256SUMS.txt) into the same folder. For diagnostics, substitute the Profile filename throughout this section.
+1. Download the [everyday widget](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2.2/YKTV-V2.2.2-unsigned.wgt) and [SHA256SUMS.txt](https://github.com/YouKnowChatta/YKTV/releases/download/V2.2.2/SHA256SUMS.txt) into the same folder. For diagnostics, substitute the Profile filename throughout this section.
 2. Run the following command in that folder. Compare the result with the matching line in the checksum file. Stop if they differ.
 
    ```sh
-   sha256sum YKTV-V2.2.1-unsigned.wgt
+   sha256sum YKTV-V2.2.2-unsigned.wgt
    ```
 
 3. Extract the unsigned widget into a new, empty directory. It already contains the web application with `config.xml` at the root.
 
    ```sh
-   python3 -m zipfile -e YKTV-V2.2.1-unsigned.wgt yktv-widget
+   python3 -m zipfile -e YKTV-V2.2.2-unsigned.wgt yktv-widget
    ```
 
 4. Replace `TV_PROFILE` with the certificate profile name. Use the [Tizen CLI](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/command-line-interface.html) to sign the extracted application.

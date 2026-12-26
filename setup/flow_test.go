@@ -10,7 +10,7 @@ import (
 const (
 	testTV         = "192.168.10.21"
 	testWidget     = "/mock/widgets/YKTV with spaces.wgt"
-	launcher       = `{"appId":"YKTVLaunch.YKTV","version":"2.2.1"}`
+	launcher       = `{"appId":"YKTVLaunch.YKTV","version":"2.2.2"}`
 	store          = `{"appId":"A2STVStore.Store","version":"0.3.54"}`
 	pending        = `"via":"tvstore","state":"waiting"`
 	installedYKTV  = `"appId":"YKTVLaunch.YKTV","packageId":"YKTVLaunch","version":null`
@@ -55,7 +55,7 @@ func runInstall(t *testing.T, withStore bool, steps []flowStep, want string, wan
 	var progress []string
 	calls := 0
 	result, err := install(installRequest{
-		TV: testTV, Widget: testWidget, Version: "2.2.1", WithStore: withStore,
+		TV: testTV, Widget: testWidget, Version: "2.2.2", WithStore: withStore,
 		Progress: func(message string) { progress = append(progress, message) },
 		Call: func(args ...string) ([]byte, error) {
 			if calls == len(steps) {
@@ -115,11 +115,11 @@ func TestInstallYKTV(t *testing.T) {
 		wantErr bool
 	}{
 		{"fresh install", []flowStep{appList(), yktvInstall(installedYKTV), appList(launcher)}, "YKTV is installed.", false},
-		{"exact identity", []flowStep{appList(`{"appId":"Other.YKTV","version":"2.2.1"}`), yktvInstall(installedYKTV), appList(launcher)}, "YKTV is installed.", false},
+		{"exact identity", []flowStep{appList(`{"appId":"Other.YKTV","version":"2.2.2"}`), yktvInstall(installedYKTV), appList(launcher)}, "YKTV is installed.", false},
 		{"same version", []flowStep{appList(launcher, store)}, "YKTV is installed.", false},
 		{"newer version", []flowStep{appList(`{"appId":"YKTVLaunch.YKTV","version":"2.10.0"}`)}, "YKTV is installed.", false},
 		{"upgrade", []flowStep{appList(`{"appId":"YKTVLaunch.YKTV","version":"2.1.9"}`), yktvInstall(installedYKTV), appList(launcher)}, "YKTV is installed.", false},
-		{"patch upgrade", []flowStep{appList(`{"appId":"YKTVLaunch.YKTV","version":"2.2.0"}`), yktvInstall(installedYKTV), appList(launcher)}, "YKTV is installed.", false},
+		{"patch upgrade", []flowStep{appList(`{"appId":"YKTVLaunch.YKTV","version":"2.2.1"}`), yktvInstall(installedYKTV), appList(launcher)}, "YKTV is installed.", false},
 		{"unknown version", []flowStep{appList(`{"appId":"YKTVLaunch.YKTV","version":"2.1.local"}`)}, "its version is unverified", true},
 		{"missing app list", []flowStep{{args: []string{"installed"}, fields: `"count":0`}}, "Could not check which apps", true},
 		{"wrong listing address", []flowStep{wrongTV}, "Could not check which apps", true},
