@@ -159,14 +159,21 @@ async function checkLayout(page, theme) {
   await checkDialogBounds(page);
   await page.locator("#refresh-apps").click();
   assert.equal(await page.locator("#picker-count").textContent(), "0 of 21 selected");
-  for (let i = 0; i < 20; i++) {
-    await press("ArrowDown");
+  async function checkFocusedAppInView() {
     assert.ok(await page.locator("#app-list").evaluate(list => {
       const bounds = list.getBoundingClientRect();
       const active = document.activeElement.getBoundingClientRect();
       return list.contains(document.activeElement) && active.top >= bounds.top && active.bottom <= bounds.bottom + 1;
     }));
   }
+  for (let i = 0; i < 20; i++) {
+    await press("ArrowDown");
+    await checkFocusedAppInView();
+  }
+  await press("Escape");
+  await press("Enter");
+  await checkFocusedAppInView();
+  assert.equal(await page.locator("#app-list :focus").getAttribute("aria-label"), "Radio 20");
   await press("Enter");
   assert.equal(await page.locator("#picker-count").textContent(), "1 of 21 selected");
   await press("ArrowRight");

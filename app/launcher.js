@@ -234,6 +234,7 @@
   }
 
   function closeSettings() {
+    visible.manageAppsKey = undefined;
     settingsDialog.close();
     owner.value = preferences.name;
     select(selectedIndex);
@@ -461,7 +462,8 @@
     const byName = (a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id);
     refs.push(...familiar.sort(byName), ...extra.sort(byName));
     const focused = document.activeElement?.parentNode === appList;
-    const key = preferredKey || (focused ? document.activeElement : picker.row)?.dataset.key;
+    const key = preferredKey || (focused ? document.activeElement : picker.row)?.dataset.key || visible.manageAppsKey;
+    visible.manageAppsKey = undefined;
     picker.row = null;
     while (appList.children.length) appList.removeChild(appList.children[0]);
     for (const [index, row] of appRows(refs).entries()) {
@@ -495,6 +497,11 @@
         renderPickerSummary();
       });
       appList.insertBefore(button, null);
+    }
+    if (!picker.row && favoritesByKey.has(key)) {
+      const id = catalog?.targets.get(key);
+      const index = refs.findIndex(ref => id ? ref.id === id : appsById.get(ref.id)?.key === key);
+      picker.row = appList.children[index];
     }
     picker.row ||= appList.children[0];
     pickerInputs.setAttribute("aria-pressed", String(picker.home.inputs));
@@ -824,12 +831,14 @@
   }
 
   function finishPicker(back) {
-    const { from, timeout } = picker;
+    const { from, timeout, row } = picker;
     window.clearTimeout(timeout);
     saveHome();
     picker = null;
-    if (back && from === "preferences") showSettingsPage("preferences", manageApps);
-    else closeSettings();
+    if (back && from === "preferences") {
+      visible.manageAppsKey = row?.dataset.key;
+      showSettingsPage("preferences", manageApps);
+    } else closeSettings();
   }
 
   function moveInPicker(active, key) {

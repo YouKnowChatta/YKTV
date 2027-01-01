@@ -14,6 +14,8 @@ On a fresh install, Home starts empty. Press **Up** or **Down** to browse and **
 
 Choose **Add apps** on an empty Home screen or open **Settings → Manage apps** anytime. Your selected apps appear first. Press **OK** again to remove a shortcut. The app stays installed on your TV. If two apps share a name, check the identifier under it to tell them apart.
 
+If you press **Back** to return to **Settings**, YKTV remembers the highlighted app until you leave **Settings**. Reopen **Manage apps** to highlight the same app even if it moved.
+
 Turn on **HDMI** to show connected inputs in port order. YKTV updates the list as you connect and unplug devices. If YKTV finds preferences or a saved selection from an older build, it keeps the original five shortcuts and connected inputs until you edit Home.
 
 ## Get apps in YKTV Store

@@ -279,6 +279,59 @@ test("onboarding and Manage apps share a remote flow that saves additions in sel
   assert.equal(platform.launches.at(-1).id, "other.music");
 });
 
+test("Manage apps restores the highlighted app across reordering until Settings closes", () => {
+  const apps = Array.from({ length: 25 }, (_, i) => ({ id: "tv." + i, name: "Radio " + String(i).padStart(2, "0") }));
+  const ui = load(tv(apps).tizen, new Map());
+  ui.press("ArrowRight");
+  assert.equal(ui.focused(), "Skip");
+  ui.press("Enter");
+
+  function openManageApps() {
+    ui.press("ArrowUp");
+    ui.press("ArrowDown");
+    ui.press("Enter");
+    assert.equal(ui.focusedElement(), pickerOption(ui, "Radio 00"));
+  }
+
+  function reopenManageApps() {
+    ui.press(10009);
+    assert.equal(ui.focusedElement(), ui.elements["manage-apps"]);
+    ui.press("Enter");
+    assert.equal(ui.focusedElement().attributes.get("aria-label"), "Radio 17");
+  }
+
+  openManageApps();
+  for (let i = 0; i < 17; i++) ui.press("ArrowDown");
+  assert.equal(ui.focusedElement(), pickerOption(ui, "Radio 17"));
+  reopenManageApps();
+  ui.press("Enter");
+  reopenManageApps();
+  assert.deepEqual(ui.labels(), ["Radio 17"]);
+  assert.equal(ui.focusedElement(), ui.elements["app-list"].children[0]);
+  ui.press("Enter");
+  reopenManageApps();
+  assert.deepEqual(ui.labels(), ["Add apps"]);
+  ui.press(10009);
+  ui.press(10009);
+  assert.equal(ui.focused(), "Add apps");
+  openManageApps();
+});
+
+test("Manage apps follows an unpinned legacy shortcut to the matching installed app", () => {
+  const id = "LBUAQX1exg.Hulu";
+  const ui = load(tv([{ id, name: "Hulu" }, { id: "other.hulu", name: "Hulu" }]).tizen);
+  ui.press("ArrowUp");
+  ui.press("ArrowDown");
+  ui.press("Enter");
+  ui.press("ArrowDown");
+  assert.equal(ui.focusedElement(), pickerOption(ui, "Hulu"));
+  ui.press("Enter");
+  ui.press(10009);
+  ui.press("Enter");
+  assert.equal(ui.focusedElement().attributes.get("aria-label"), "Hulu, " + id);
+  assert.equal(ui.focusedElement().attributes.get("aria-pressed"), "false");
+});
+
 test("remote toggles keep focus and update only the changed control in a long list", () => {
   const apps = Array.from({ length: 125 }, (_, i) => ({ id: "tv." + i, name: "Channel " + i }));
   const ui = load(tv(apps).tizen, new Map());
