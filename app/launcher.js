@@ -462,8 +462,8 @@
     const byName = (a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id);
     refs.push(...familiar.sort(byName), ...extra.sort(byName));
     const focused = document.activeElement?.parentNode === appList;
-    const key = preferredKey || (focused ? document.activeElement : picker.row)?.dataset.key || visible.manageAppsKey;
-    visible.manageAppsKey = undefined;
+    const key = preferredKey || visible.manageAppsKey || (focused ? document.activeElement : picker.row)?.dataset.key;
+    if (catalog !== undefined) visible.manageAppsKey = undefined;
     picker.row = null;
     while (appList.children.length) appList.removeChild(appList.children[0]);
     for (const [index, row] of appRows(refs).entries()) {
@@ -487,6 +487,7 @@
       }
       button.setAttribute("aria-label", name.textContent + (detail ? ", " + detail : ""));
       button.addEventListener("click", () => {
+        visible.manageAppsKey = undefined;
         const apps = picker.home.apps.slice();
         const selected = apps.findIndex(app => refKey(app) === row.key);
         if (selected < 0) apps.push(ref);
@@ -836,7 +837,7 @@
     saveHome();
     picker = null;
     if (back && from === "preferences") {
-      visible.manageAppsKey = row?.dataset.key;
+      visible.manageAppsKey ||= row?.dataset.key;
       showSettingsPage("preferences", manageApps);
     } else closeSettings();
   }
@@ -861,6 +862,10 @@
       focusPicker(key === "ArrowUp" ? finishApps : appList.children[0] || finishApps);
     } else {
       focusPicker(last);
+    }
+    if (document.activeElement !== active) {
+      visible.manageAppsKey = undefined;
+      picker.navigated = true;
     }
   }
 
@@ -1249,9 +1254,9 @@
       drawHome();
       if (picker && settingsDialog.open) {
         window.clearTimeout(picker.timeout);
-        const waiting = !appList.children.length && document.activeElement === getApps;
+        const waiting = !picker.navigated && !appList.children.length && document.activeElement === getApps;
         renderPicker();
-        if (waiting && appList.children.length) focusPicker(appList.children[0]);
+        if (waiting && picker.row) focusPicker(picker.row);
         if (settingsDialog.dataset.page === "store") renderStoreList();
         if (settingsDialog.dataset.page === "store-app") renderStoreApp();
       }

@@ -317,6 +317,41 @@ test("Manage apps restores the highlighted app across reordering until Settings 
   openManageApps();
 });
 
+for (const [pins, keys, expected] of [
+  [0, [], "Radio 17"],
+  [0, ["ArrowDown"], "Radio 17"],
+  [0, ["ArrowRight", "ArrowLeft"], "Get apps"],
+  [2, [], "Radio 17"],
+  [2, ["Back", "Enter"], "Radio 17"],
+  [2, ["ArrowDown"], "Radio 01"],
+  [2, ["Enter"], "Radio 00"],
+  [2, ["ArrowRight"], "Done"]
+]) {
+  test(`Manage apps retry with ${pins} pins and ${keys.join(" then ") || "no input"} focuses ${expected}`, () => {
+    const apps = Array.from({ length: 20 }, (_, i) => ({ id: "tv." + i, name: "Radio " + String(i).padStart(2, "0") }));
+    const home = { apps: apps.slice(0, pins).map(({ id, name }) => ({ id, label: name })), inputs: false };
+    const device = tv();
+    const requests = [];
+    device.tizen.application.getAppsInfo = success => requests.push(success);
+    const ui = load(device.tizen, new Map([[preferenceKey, JSON.stringify({ ...defaults, home })]]));
+    ui.press("ArrowUp");
+    ui.press("ArrowDown");
+    ui.press("Enter");
+    ui.timeout();
+    requests[0](apps);
+    for (let i = 0; i < 17; i++) ui.press("ArrowDown");
+    assert.equal(ui.focusedElement(), pickerOption(ui, "Radio 17"));
+    ui.press(10009);
+    ui.press("Enter");
+    for (const key of keys) ui.press(key);
+    requests[1](apps);
+    if (expected === "Done" || expected === "Get apps") return assert.equal(ui.focused(), expected);
+    assert.equal(ui.focusedElement().attributes.get("aria-label"), expected);
+    assert.equal(ui.focusedElement().scroll?.block, "nearest");
+    if (keys[0] === "Enter") assert.equal(ui.focusedElement().attributes.get("aria-pressed"), "false");
+  });
+}
+
 test("Manage apps follows an unpinned legacy shortcut to the matching installed app", () => {
   const id = "LBUAQX1exg.Hulu";
   const ui = load(tv([{ id, name: "Hulu" }, { id: "other.hulu", name: "Hulu" }]).tizen);
